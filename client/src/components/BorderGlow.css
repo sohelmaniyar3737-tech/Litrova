@@ -1,0 +1,71 @@
+.border-glow-card {
+  --glow-x: 50%;
+  --glow-y: 50%;
+  --glow-radius: 170px;
+  --glow-opacity: .22;
+  --glow-border-radius: 16px;
+  --glow-colors: #69765d, #b8ad8d, #d8dfce;
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--line, #ded8cb);
+  border-radius: var(--glow-border-radius);
+  background: transparent;
+  isolation: isolate;
+  overflow: visible;
+  transition: border-color .22s ease, box-shadow .22s ease;
+}
+
+.border-glow-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    var(--glow-radius) circle at var(--glow-x) var(--glow-y),
+    rgba(169, 185, 154, var(--glow-opacity)),
+    transparent 68%
+  );
+  opacity: 0;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity .22s ease;
+}
+
+.border-glow-inner {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  min-width: 0;
+  border-radius: calc(var(--glow-border-radius) - 1px);
+  background: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .border-glow-card:hover {
+    border-color: rgba(137, 153, 119, .72);
+    box-shadow: 0 7px 22px rgba(35, 45, 31, .10);
+  }
+  .border-glow-card:hover::before { opacity: 1; }
+}
+
+.border-glow-card:focus-within::before { opacity: .65; }
+
+.border-glow-card.is-animated:hover::before {
+  opacity: 1;
+}
+
+[data-theme="dark"] .border-glow-card {
+  border-color: #343d31;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .border-glow-card,
+  .border-glow-card::before { transition: none; }
+}

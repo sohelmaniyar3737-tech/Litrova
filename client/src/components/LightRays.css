@@ -1,0 +1,17 @@
+.light-rays {
+  position: absolute;
+  inset: -42%;
+  z-index: 0;
+  overflow: visible;
+  pointer-events: none;
+  isolation: isolate;
+}
+.light-rays canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .light-rays { opacity: .45; }
+}
