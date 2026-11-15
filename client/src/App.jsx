@@ -448,7 +448,7 @@ function AppShell({ user, books, loadingBooks, reloadBooks, activeBook, setActiv
 
 
 
-    <div className="app-main"><header className="topbar"><button className="icon-btn mobile-menu-btn" onClick={()=>setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumbs"><span>Litrova</span><ChevronRight size={14}/><b>{isBookPath ? (currentBook?.title || 'Book workspace') : pageName(location.pathname)}</b></div><div className="topbar-actions"><button className="global-search" onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search anything...</span><kbd>Ctrl K</kbd></button><button className="icon-btn" title="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button><button className="icon-btn notification-btn" title="Notifications" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><i/></button><span className="avatar top-avatar">{user.name?.[0]?.toUpperCase()||'L'}</span></div></header>
+    <div className="app-main"><header className="topbar"><button className="icon-btn mobile-menu-btn" onClick={()=>setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumbs"><span>Litrova</span><ChevronRight size={14}/><b>{isBookPath ? (currentBook?.title || 'Book workspace') : pageName(location.pathname)}</b></div><div className="topbar-actions"><nav className="bubble-menu" aria-label="Quick actions"><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library')}><Plus size={14}/><span>Add Book</span></button><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library?upload=1')}><UploadCloud size={14}/><span>Upload PDF</span></button><button type="button" className="bubble-menu-item" onClick={()=>{const book=currentBook||books[0];if(book){setActiveBook(book);navigate(`/intelligence/${book.id}`);}else{navigate('/library');notify('Upload a book first to start an AI chat.');}}}><MessageCircle size={14}/><span>AI Chat</span></button><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library')}><Library size={14}/><span>My Library</span></button></nav><button className="global-search" onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search anything...</span><kbd>Ctrl K</kbd></button><button className="icon-btn" title="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button><button className="icon-btn notification-btn" title="Notifications" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><i/></button><span className="avatar top-avatar">{user.name?.[0]?.toUpperCase()||'L'}</span></div></header>
 
 
 
@@ -668,7 +668,11 @@ function LibraryPage({ books, loading, reload, notify, setActiveBook }) {
 
 
 
-  const [query,setQuery]=useState(''); const [file,setFile]=useState(null); const [title,setTitle]=useState(''); const [uploading,setUploading]=useState(false); const [filter,setFilter]=useState('all');
+  const [query,setQuery]=useState(''); const [file,setFile]=useState(null); const [title,setTitle]=useState(''); const [uploading,setUploading]=useState(false); const [filter,setFilter]=useState('all'); const [searchParams,setSearchParams]=useSearchParams(); const uploadInputRef=useRef(null);
+
+
+
+  useEffect(()=>{if(searchParams.get('upload')==='1'){uploadInputRef.current?.click();setSearchParams({}, {replace:true});}},[searchParams,setSearchParams]);
 
 
 
@@ -680,7 +684,7 @@ function LibraryPage({ books, loading, reload, notify, setActiveBook }) {
 
 
 
-  return <div className="page-stack"><PageIntro eyebrow="YOUR PERSONAL COLLECTION" title={<>A library of <em>possibilities.</em></>} description="Every book is a new conversation waiting to happen." action={<label className="button-solid upload-label"><Plus size={17}/> Add a book<input type="file" accept="application/pdf,.pdf" hidden onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}/>
+  return <div className="page-stack"><PageIntro eyebrow="YOUR PERSONAL COLLECTION" title={<>A library of <em>possibilities.</em></>} description="Every book is a new conversation waiting to happen." action={<label className="button-solid upload-label"><Plus size={17}/> Add a book<input ref={uploadInputRef} type="file" accept="application/pdf,.pdf" hidden onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}/>
 
 
 
