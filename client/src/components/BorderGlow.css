@@ -2,70 +2,135 @@
   --glow-x: 50%;
   --glow-y: 50%;
   --glow-radius: 170px;
-  --glow-opacity: .22;
+  --glow-opacity: .38;
   --glow-border-radius: 16px;
   --glow-colors: #69765d, #b8ad8d, #d8dfce;
+  --glow-rgb: 169 185 154;
+  --glow-inner-background: transparent;
+
   position: relative;
   display: block;
   min-width: 0;
   height: 100%;
-  padding: 0;
-  border: 1px solid var(--line, #ded8cb);
+  padding: 1.5px;
+  border: 1px solid rgba(169, 185, 154, .12);
   border-radius: var(--glow-border-radius);
   background: transparent;
   isolation: isolate;
-  overflow: visible;
-  transition: border-color .22s ease, box-shadow .22s ease;
+  overflow: hidden;
+  transition: box-shadow .22s ease, border-color .22s ease, transform .22s ease;
 }
 
+/* Pointer-following light is hidden while the card is idle. */
 .border-glow-card::before {
   content: "";
   position: absolute;
-  inset: -1px;
-  z-index: 2;
-  padding: 1px;
+  inset: 0;
+  z-index: 1;
+  padding: 1.5px;
   border-radius: inherit;
   pointer-events: none;
   background: radial-gradient(
-    var(--glow-radius) circle at var(--glow-x) var(--glow-y),
-    rgba(169, 185, 154, var(--glow-opacity)),
-    transparent 68%
+    circle var(--glow-radius) at var(--glow-x) var(--glow-y),
+    rgba(var(--glow-rgb), var(--glow-opacity)) 0,
+    rgba(var(--glow-rgb), .16) 35%,
+    transparent 72%
   );
   opacity: 0;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  transition: opacity .22s ease;
+  transition: opacity .18s ease;
+}
+
+/* Optional rotating sweep remains available for other uses, but BookCard opts out. */
+.border-glow-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 285deg,
+    #d6c8a3 320deg,
+    transparent 355deg
+  );
+  opacity: 0;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
 }
 
 .border-glow-inner {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   height: 100%;
   min-width: 0;
   border-radius: calc(var(--glow-border-radius) - 1px);
-  background: transparent;
+  background: var(--glow-inner-background);
 }
 
+/* Hover is attached to the complete BorderGlow wrapper, not its inner link. */
 @media (hover: hover) and (pointer: fine) {
   .border-glow-card:hover {
-    border-color: rgba(137, 153, 119, .72);
-    box-shadow: 0 7px 22px rgba(35, 45, 31, .10);
-  }
-  .border-glow-card:hover::before { opacity: 1; }
+  border-color: rgba(169, 185, 154, .75);
+
+  box-shadow:
+    0 0 0 1.5px rgba(169, 185, 154, .30),
+    0 8px 24px rgba(0, 0, 0, .20),
+    0 0 30px rgba(105, 118, 93, .38);
 }
 
-.border-glow-card:focus-within::before { opacity: .65; }
+  .border-glow-card:hover::before {
+    opacity: 2.5;
+  }
 
-.border-glow-card.is-animated:hover::before {
+  .book-card-glow:hover .book-card {
+  transform: translateY(-1px) scale(1.025) !important;
+  box-shadow: 0 16px 35px rgba(0, 0, 0, 0.3);
+}
+}
+
+/* Keyboard focus gets the same cue, without making the idle card glow. */
+.border-glow-card:focus-within {
+  border-color: rgba(169, 185, 154, .48);
+  box-shadow: 0 0 0 2px rgba(169, 185, 154, .18);
+}
+
+.border-glow-card:focus-within::before {
+  opacity: .85;
+}
+
+.border-glow-card.is-animated::after {
   opacity: 1;
+  animation: borderGlowSpin 7s linear infinite;
+}
+
+@keyframes borderGlowSpin {
+  to { transform: rotate(360deg); }
+}
+
+.book-card-glow .book-card {
+  height: 100%;
+  transition: transform .22s ease, background-color .22s ease;
 }
 
 [data-theme="dark"] .border-glow-card {
-  border-color: #343d31;
+  border-color: rgba(169, 185, 154, .10);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .border-glow-card,
-  .border-glow-card::before { transition: none; }
+  .border-glow-card::before,
+  .book-card-glow .book-card {
+    transition: none;
+  }
+
+  .border-glow-card.is-animated::after {
+    animation: none;
+  }
 }

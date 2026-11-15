@@ -1,17 +1,30 @@
+
 .light-rays {
   position: absolute;
   inset: -42%;
-  z-index: 0;
+  z-index: 2;
   overflow: visible;
   pointer-events: none;
   isolation: isolate;
+  opacity: 1;
 }
+
 .light-rays canvas {
   display: block;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
+
+/* Landing hero rays visibility */
+.light-rays.hero-rays {
+  z-index: 2 !important;
+  opacity: 1 !important;
+  filter: brightness(1.3);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .light-rays { opacity: .45; }
+  .light-rays {
+    opacity: 0.65;
+  }
 }

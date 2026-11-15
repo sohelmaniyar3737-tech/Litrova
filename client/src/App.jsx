@@ -321,7 +321,7 @@ function Landing({ onStart }) {
 
 
 
-      <div className="hero-visual" aria-label="Litrova book illustration"><LightRays className="hero-rays" raysColor="#e7f7cd" raysSpeed={0.28} raysOrigin="center" lightSpread={0.95} rayLength={1.8} followMouse={false} noiseAmount={0.012} distortion={0.02} lightMode /><div className="visual-halo halo-a"/><div className="visual-halo halo-b"/><div className="floating-tag tag-a"><Sparkles size={14}/> Ideas, connected.</div><div className="hero-book"><div className="hero-book-spine"/><div className="hero-book-cover"><span className="cover-symbol">L.</span><span className="cover-heading">The art<br/>of being<br/><i>human.</i></span><span className="cover-caption">A LITROVA READING EXPERIENCE</span></div></div><div className="floating-tag tag-b"><Quote size={14}/> Every page has more to say.</div><span className="visual-caption">READ · REFLECT · RESPOND</span></div></section>
+      <div className="hero-visual" aria-label="Litrova book illustration"><LightRays className="hero-rays" raysColor="#879477" raysSpeed={0.35} lightSpread={0.7} rayLength={1.4} followMouse={false} noiseAmount={0.025} distortion={0.015} lightMode /><div className="visual-halo halo-a"/><div className="visual-halo halo-b"/><div className="floating-tag tag-a"><Sparkles size={14}/> Ideas, connected.</div><div className="hero-book"><div className="hero-book-spine"/><div className="hero-book-cover"><span className="cover-symbol">L.</span><span className="cover-heading">The art<br/>of being<br/><i>human.</i></span><span className="cover-caption">A LITROVA READING EXPERIENCE</span></div></div><div className="floating-tag tag-b"><Quote size={14}/> Every page has more to say.</div><span className="visual-caption">READ · REFLECT · RESPOND</span></div></section>
 
 
 
@@ -448,7 +448,7 @@ function AppShell({ user, books, loadingBooks, reloadBooks, activeBook, setActiv
 
 
 
-    <div className="app-main"><header className="topbar"><button className="icon-btn mobile-menu-btn" onClick={()=>setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumbs"><span>Litrova</span><ChevronRight size={14}/><b>{isBookPath ? (currentBook?.title || 'Book workspace') : pageName(location.pathname)}</b></div><div className="topbar-actions"><button className="global-search" onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search anything...</span><kbd>Ctrl K</kbd></button><button className="icon-btn" title="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button><button className="icon-btn notification-btn" title="Notifications" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><i/></button><span className="avatar top-avatar">{user.name?.[0]?.toUpperCase()||'L'}</span></div></header>
+    <div className="app-main"><header className="topbar"><button className="icon-btn mobile-menu-btn" onClick={()=>setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumbs"><span>Litrova</span><ChevronRight size={14}/><b>{isBookPath ? (currentBook?.title || 'Book workspace') : pageName(location.pathname)}</b></div><div className="topbar-actions"><nav className="bubble-menu" aria-label="Quick actions"><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library')}><Plus size={14}/><span>Add Book</span></button><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library?upload=1')}><UploadCloud size={14}/><span>Upload PDF</span></button><button type="button" className="bubble-menu-item" onClick={()=>{const book=currentBook||books[0];if(book){setActiveBook(book);navigate(`/intelligence/${book.id}`);}else{navigate('/library');notify('Upload a book first to start an AI chat.');}}}><MessageCircle size={14}/><span>AI Chat</span></button><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library')}><Library size={14}/><span>My Library</span></button></nav><button className="global-search" onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search anything...</span><kbd>Ctrl K</kbd></button><button className="icon-btn" title="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button><button className="icon-btn notification-btn" title="Notifications" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><i/></button><span className="avatar top-avatar">{user.name?.[0]?.toUpperCase()||'L'}</span></div></header>
 
 
 
@@ -619,7 +619,11 @@ function LibraryPage({ books, loading, reload, notify, setActiveBook }) {
 
 
 
-  const [query,setQuery]=useState(''); const [file,setFile]=useState(null); const [title,setTitle]=useState(''); const [uploading,setUploading]=useState(false); const [filter,setFilter]=useState('all');
+  const [query,setQuery]=useState(''); const [file,setFile]=useState(null); const [title,setTitle]=useState(''); const [uploading,setUploading]=useState(false); const [filter,setFilter]=useState('all'); const [searchParams,setSearchParams]=useSearchParams(); const uploadInputRef=useRef(null);
+
+
+
+  useEffect(()=>{if(searchParams.get('upload')==='1'){uploadInputRef.current?.click();setSearchParams({}, {replace:true});}},[searchParams,setSearchParams]);
 
 
 
@@ -631,7 +635,7 @@ function LibraryPage({ books, loading, reload, notify, setActiveBook }) {
 
 
 
-  return <div className="page-stack"><PageIntro eyebrow="YOUR PERSONAL COLLECTION" title={<>A library of <em>possibilities.</em></>} description="Every book is a new conversation waiting to happen." action={<label className="button-solid upload-label"><Plus size={17}/> Add a book<input type="file" accept="application/pdf,.pdf" hidden onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}/>
+  return <div className="page-stack"><PageIntro eyebrow="YOUR PERSONAL COLLECTION" title={<>A library of <em>possibilities.</em></>} description="Every book is a new conversation waiting to happen." action={<label className="button-solid upload-label"><Plus size={17}/> Add a book<input ref={uploadInputRef} type="file" accept="application/pdf,.pdf" hidden onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}/>
 
 
 

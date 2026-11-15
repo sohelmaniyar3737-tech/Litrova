@@ -11,7 +11,7 @@ export default function LightRays({
   raysSpeed = 0.24,
   followMouse = false,
   className = '',
-  raysOrigin = 'top-center',
+  raysOrigin = 'center',
   lightSpread = 0.7,
   rayLength = 1.4,
   noiseAmount = 0.01,
@@ -92,16 +92,54 @@ export default function LightRays({
             delta.x *= uResolution.x / max(uResolution.y, 1.0);
             float angle = atan(delta.x, delta.y);
             float dist = length(delta);
-            float spread = max(0.12, uSpread);
-            float fan = pow(max(0.0, cos(angle * (5.0 + spread * 5.0) + uTime * 2.4)), 15.0);
-            float reach = exp(-dist * (1.2 / max(0.35, uLength)));
-            float mouseGlow = exp(-length(uv - uMouse) * 8.0) * 0.08;
-            float wave = sin((uv.x * 18.0 + uv.y * 11.0) + uTime * 0.18) * uDistortion;
-            float grain = sin(dot(uv + wave, vec2(173.3, 91.7)) + uTime) * uNoise;
-            float intensity = clamp((fan * reach * 0.72) + (reach * 0.165) + mouseGlow + grain, 0.0, 0.62);
-            float outerFade = 1.0 - smoothstep(0.72, 1.28, dist);
-            float alpha = intensity * outerFade * (uLightMode > 0.5 ? 0.92 : 1.0);
-            gl_FragColor = vec4(uColor, alpha);
+            
+float spread = max(0.12, uSpread);
+
+
+float rotatingAngle = angle - (uTime * 0.20);
+
+float rayFrequency = (3.5 + spread * 4.0) * 2.0;
+
+float taperPower = mix(
+  9.0,
+  28.0,
+  smoothstep(0.0, 0.9, dist)
+);
+
+float fan = pow(
+  max(0.0, cos(rotatingAngle * rayFrequency)),
+  taperPower
+);
+
+
+float reach = exp(-dist * (1.0 / max(0.35, uLength)));
+
+float mouseGlow = exp(-length(uv - uMouse) * 8.0) * 0.08;
+
+float wave = sin(
+  (uv.x * 18.0 + uv.y * 11.0) + uTime * 0.18
+) * uDistortion;
+
+float grain = sin(
+  dot(uv + wave, vec2(173.3, 91.7)) + uTime
+) * uNoise;
+
+float intensity = clamp(
+  (fan * reach * 1.05) +
+  (reach * 0.28) +
+  mouseGlow +
+  grain,
+  0.0,
+  0.82
+);
+
+float outerFade = 1.0 - smoothstep(0.72, 1.28, dist);
+
+float alpha = intensity * outerFade *
+  (uLightMode > 0.5 ? 0.92 : 1.0);
+
+gl_FragColor = vec4(uColor, alpha);
+
           }
         `,
         uniforms,
