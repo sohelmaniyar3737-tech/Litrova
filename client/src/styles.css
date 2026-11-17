@@ -1182,3 +1182,88 @@ button:disabled,
     transition: none;
   }
 }
+
+
+/* Landing PillNav layout */
+.landing-nav{gap:18px}
+.landing-nav .pill-nav-container{flex:1}
+.landing-nav-cta{flex:0 0 auto}
+
+/* Our approach */
+.approach-section{padding:82px 0 96px;border-top:1px solid rgba(90,87,74,.14)}
+.approach-intro{max-width:700px}
+.approach-intro h2{font-family:'Fraunces',serif;font-size:clamp(38px,4.5vw,54px);font-weight:400;line-height:1.05;letter-spacing:-.05em;margin:17px 0}
+.approach-intro h2 em{font-style:italic;color:var(--olive)}
+.approach-intro>p{max-width:600px;color:#6d6b61;font-size:14px;line-height:1.85;margin:0}
+.approach-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:42px}
+.approach-card{position:relative;min-height:230px;padding:25px 24px;background:rgba(255,253,248,.62);border:1px solid #e2dccf;border-radius:15px;transition:transform .25s,border-color .25s,box-shadow .25s}
+.approach-card:hover{transform:translateY(-4px);border-color:#c5cdb9;box-shadow:0 14px 30px rgba(46,43,34,.07)}
+.approach-number{position:absolute;top:22px;right:23px;color:#a09c8f;font-size:10px;letter-spacing:.12em}
+.approach-icon{width:42px;height:42px;display:grid;place-items:center;margin-bottom:28px;border-radius:12px;background:#e6e9df;color:var(--olive-dark)}
+.approach-card h3{max-width:240px;font-family:'Fraunces',serif;font-size:22px;font-weight:500;line-height:1.15;margin:0 0 10px}
+.approach-card p{font-size:12px;line-height:1.75;color:#77756c;margin:0}
+@media(max-width:780px){
+  .landing-nav{gap:10px}
+  .landing-nav-cta .button-inner{min-height:40px;padding-inline:13px;font-size:11px;gap:6px}
+  .approach-section{padding:58px 0 68px}
+  .approach-grid{grid-template-columns:1fr;gap:10px;margin-top:28px}
+  .approach-card{min-height:0;padding:22px}
+  .approach-icon{margin-bottom:19px}
+}
+@media(max-width:420px){.landing-nav-cta .button-inner{padding-inline:10px}.landing-nav-cta .button-inner svg{display:none}.pill-logo{width:38px;height:38px}}
+
+
+/* Our Approach — match the dark feature cards in “Beyond the Page”. */
+[data-theme="dark"] .approach-card {
+  background: #1a2119;
+  border-color: #343d31;
+  color: #f1eee3;
+  box-shadow: none;
+}
+[data-theme="dark"] .approach-card:hover {
+  background: #20291f;
+  border-color: rgba(166, 182, 149, 0.58);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+}
+[data-theme="dark"] .approach-intro h2,
+[data-theme="dark"] .approach-card h3 {
+  color: #f1eee3;
+}
+[data-theme="dark"] .approach-intro h2 em {
+  color: #a9b99a;
+}
+[data-theme="dark"] .approach-intro > p,
+[data-theme="dark"] .approach-card p {
+  color: #b0afa4;
+}
+[data-theme="dark"] .approach-number {
+  color: #8d9b7e;
+}
+[data-theme="dark"] .approach-icon {
+  background: #30392c;
+  color: #cbd7bd;
+}
+
+/* Center PillNav links in the landing navbar */
+.landing-nav {
+  position: relative;
+}
+
+.landing-nav .pill-nav-container {
+  position: static;
+  flex: 1;
+}
+
+.landing-nav .pill-nav-items {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content !important;
+}
+
+@media (max-width: 780px) {
+  .landing-nav .pill-nav-items {
+    position: static;
+    transform: none;
+  }
+}

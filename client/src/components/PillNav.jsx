@@ -8,6 +8,7 @@ import './PillNav.css';
 const PillNav = ({
   logo,
   logoAlt = 'Logo',
+  logoHref = '#top',
   items,
   activeHref,
   className = '',
@@ -227,32 +228,15 @@ const PillNav = ({
   return (
     <div className="pill-nav-container">
       <nav className={`pill-nav ${className}`} aria-label="Primary" style={cssVars}>
-        {isRouterLink(items?.[0]?.href) ? (
-          <Link
-            className="pill-logo"
-            to={items[0].href}
-            aria-label="Home"
-            onMouseEnter={handleLogoEnter}
-            role="menuitem"
-            ref={el => {
-              logoRef.current = el;
-            }}
-          >
-            <img src={logo} alt={logoAlt} ref={logoImgRef} />
-          </Link>
-        ) : (
-          <a
-            className="pill-logo"
-            href={items?.[0]?.href || '#'}
-            aria-label="Home"
-            onMouseEnter={handleLogoEnter}
-            ref={el => {
-              logoRef.current = el;
-            }}
-          >
-            <img src={logo} alt={logoAlt} ref={logoImgRef} />
-          </a>
-        )}
+        <a
+          className="pill-logo"
+          href={logoHref}
+          aria-label="Home"
+          onMouseEnter={handleLogoEnter}
+          ref={el => { logoRef.current = el; }}
+        >
+          <img src={logo} alt={logoAlt} ref={logoImgRef} />
+        </a>
 
         <div className="pill-nav-items desktop-only" ref={navItemsRef}>
           <ul className="pill-list" role="menubar">
@@ -314,6 +298,7 @@ const PillNav = ({
           className="mobile-menu-button mobile-only"
           onClick={toggleMobileMenu}
           aria-label="Toggle menu"
+          aria-expanded={isMobileMenuOpen}
           ref={hamburgerRef}
         >
           <span className="hamburger-line" />
@@ -329,7 +314,7 @@ const PillNav = ({
                 <Link
                   to={item.href}
                   className={`mobile-menu-link${activeHref === item.href ? ' is-active' : ''}`}
-                  onClick={() => setIsMobileMenuOpen(false)}
+                  onClick={() => { setIsMobileMenuOpen(false); gsap.to(mobileMenuRef.current, { opacity: 0, y: 10, duration: 0.18, onComplete: () => gsap.set(mobileMenuRef.current, { visibility: 'hidden' }) }); gsap.to(hamburgerRef.current?.querySelectorAll('.hamburger-line') || [], { rotation: 0, y: 0, duration: 0.2 }); }}
                 >
                   {item.label}
                 </Link>
@@ -337,7 +322,7 @@ const PillNav = ({
                 <a
                   href={item.href}
                   className={`mobile-menu-link${activeHref === item.href ? ' is-active' : ''}`}
-                  onClick={() => setIsMobileMenuOpen(false)}
+                  onClick={() => { setIsMobileMenuOpen(false); gsap.to(mobileMenuRef.current, { opacity: 0, y: 10, duration: 0.18, onComplete: () => gsap.set(mobileMenuRef.current, { visibility: 'hidden' }) }); gsap.to(hamburgerRef.current?.querySelectorAll('.hamburger-line') || [], { rotation: 0, y: 0, duration: 0.2 }); }}
                 >
                   {item.label}
                 </a>

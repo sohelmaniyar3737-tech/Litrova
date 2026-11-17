@@ -54,6 +54,7 @@ import LightRays from './components/LightRays';
 
 import LatticeLoader from './components/LatticeLoader';
 import Stepper, { Step } from './components/Stepper';
+import PillNav from './components/PillNav';
 
 
 
@@ -313,7 +314,23 @@ function Landing({ onStart }) {
 
 
 
-    <nav className="landing-nav wrap"><Brand/><div className="landing-links"><a href="#experience">Experience</a><a href="#how">How it works</a><a href="#principles">Our approach</a></div><button className="button-container" onClick={onStart}><span className="button-border"><span className="button-inner">Open Litrova <ArrowUpRight size={16}/></span></span></button></nav>
+    <header className="landing-nav wrap" id="top">
+      <PillNav
+        logo="/litrova-logo.jpeg"
+        logoAlt="Litrova"
+        logoHref="#top"
+        items={[
+          { label: 'Experience', href: '#experience' },
+          { label: 'How it works', href: '#how' },
+          { label: 'Our approach', href: '#principles' }
+        ]}
+        baseColor="#f1eee3"
+        pillColor="#69765d"
+        hoveredPillTextColor="#20231e"
+        pillTextColor="var(--ink)"
+      />
+      <button className="button-container landing-nav-cta" onClick={onStart}><span className="button-border"><span className="button-inner">Open Litrova <ArrowUpRight size={16}/></span></span></button>
+    </header>
 
 
 
@@ -328,6 +345,34 @@ function Landing({ onStart }) {
     <section className="landing-section wrap" id="experience"><div className="section-heading"><span className="eyebrow">BEYOND THE PAGE</span><h2>Don't just read the story.<br/><em>Step into it.</em></h2><p>Litrova turns your books and documents into thoughtful companions. Bring your curiosity; the pages bring the context.</p></div><div className="feature-grid"><Feature n="01" icon={UploadCloud} title="Bring your book" text="Upload a PDF and let Litrova prepare its ideas and passages for exploration."/><Feature n="02" icon={MessageCircle} title="Start a conversation" text="Ask questions in your own words. Follow a thought wherever it leads."/><Feature n="03" icon={Quote} title="Go to the source" text="Explore the passages behind an answer and keep the book in view."/></div></section>
 
 
+
+    <section className="approach-section wrap" id="principles">
+      <div className="approach-intro">
+        <span className="eyebrow">THE LITROVA APPROACH</span>
+        <h2>Reading is just the beginning.<br/><em>Understanding is the journey.</em></h2>
+        <p>Litrova helps you move beyond turning pages. Bring your books into a space where you can ask questions, explore ideas, and keep the insights that matter.</p>
+      </div>
+      <div className="approach-grid">
+        <article className="approach-card">
+          <span className="approach-number">01</span>
+          <div className="approach-icon"><BookOpen size={21}/></div>
+          <h3>Make sense of what you read</h3>
+          <p>Bring your PDFs and books into one reading space. Revisit ideas and understand difficult passages with helpful context.</p>
+        </article>
+        <article className="approach-card">
+          <span className="approach-number">02</span>
+          <div className="approach-icon"><BrainCircuit size={21}/></div>
+          <h3>Ask, explore, go deeper</h3>
+          <p>Ask questions in your own words, follow your curiosity, and explore answers alongside the source material.</p>
+        </article>
+        <article className="approach-card">
+          <span className="approach-number">03</span>
+          <div className="approach-icon"><Bookmark size={21}/></div>
+          <h3>Keep the ideas that stay</h3>
+          <p>Collect useful passages and notes so meaningful discoveries are easier to revisit when you need them.</p>
+        </article>
+      </div>
+    </section>
 
     <section className="landing-cta wrap" id="how"><div><span className="eyebrow">YOUR NEXT CHAPTER</span><h2>A library that<br/><em>talks back.</em></h2></div><button className="button-container button-container-invert" onClick={onStart}><span className="button-border"><span className="button-inner">Start exploring <ArrowUpRight size={17}/></span></span></button></section>
 
