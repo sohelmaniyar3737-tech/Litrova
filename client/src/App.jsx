@@ -730,65 +730,184 @@ function PageIntro({ eyebrow, title, description, action }) { return <div classN
 
 
 
+
+// Shared cache for Dashboard and My Library
+const bookCoverCache = new Map();
+const bookCoverRequests = new Map();
+
+function getStoredBookCover(bookId) {
+  const key = String(bookId);
+
+  if (bookCoverCache.has(key)) {
+    return bookCoverCache.get(key);
+  }
+
+  try {
+    const stored = localStorage.getItem(`litrova_cover_${key}`);
+
+    if (stored) {
+      bookCoverCache.set(key, stored);
+      return stored;
+    }
+  } catch (error) {
+    console.warn('Could not read cached book cover:', error);
+  }
+
+  return '';
+}
+
+function createBookCover(book) {
+  const key = String(book.id);
+  const cached = getStoredBookCover(key);
+
+  if (cached) return Promise.resolve(cached);
+
+  // Prevent duplicate PDF processing
+  if (bookCoverRequests.has(key)) {
+    return bookCoverRequests.get(key);
+  }
+
+  const request = (async () => {
+    let pdfDocument;
+
+    try {
+      const file = await fetchFile(`/books/${book.id}/file`);
+      const data = await file.arrayBuffer();
+
+      pdfDocument = await pdfjsLib.getDocument({ data }).promise;
+
+      const firstPage = await pdfDocument.getPage(1);
+      const baseViewport = firstPage.getViewport({ scale: 1 });
+
+      const scale = Math.min(
+        280 / baseViewport.width,
+        380 / baseViewport.height,
+        0.72
+      );
+
+      const viewport = firstPage.getViewport({ scale });
+
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d', { alpha: false });
+
+      if (!context) throw new Error('Canvas is unavailable.');
+
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+
+      await firstPage.render({
+        canvasContext: context,
+        viewport
+      }).promise;
+
+      const image = canvas.toDataURL('image/jpeg', 0.76);
+
+      canvas.width = 0;
+      canvas.height = 0;
+
+      // Save in memory
+      bookCoverCache.set(key, image);
+
+      // Persist across route changes and browser restarts
+      try {
+        localStorage.setItem(`litrova_cover_${key}`, image);
+      } catch (error) {
+        console.warn('Could not persist book cover:', error);
+      }
+
+      return image;
+    } finally {
+      if (pdfDocument) {
+        try {
+          await pdfDocument.destroy();
+        } catch {
+          // PDF may already be closed
+        }
+      }
+    }
+  })();
+
+  bookCoverRequests.set(key, request);
+
+  request.finally(() => {
+    if (bookCoverRequests.get(key) === request) {
+      bookCoverRequests.delete(key);
+    }
+  }).catch(() => {});
+
+  return request;
+}
+
 function BookCoverThumbnail({ book, index = 0 }) {
-  const [cover, setCover] = useState('');
+  const [cover, setCover] = useState(
+    () => getStoredBookCover(book.id)
+  );
+
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    let pdfDocument;
+    let active = true;
 
-    async function createCover() {
-      try {
-        const file = await fetchFile(`/books/${book.id}/file`);
-        const data = await file.arrayBuffer();
-        pdfDocument = await pdfjsLib.getDocument({ data }).promise;
-        if (cancelled) { await pdfDocument.destroy(); return; }
+    setFailed(false);
 
-        const firstPage = await pdfDocument.getPage(1);
-        const baseViewport = firstPage.getViewport({ scale: 1 });
-        const scale = Math.min(320 / baseViewport.width, 420 / baseViewport.height, 0.8);
-        const viewport = firstPage.getViewport({ scale });
-        const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d', { alpha: false });
-        if (!context) throw new Error('Canvas is unavailable.');
-        canvas.width = Math.ceil(viewport.width);
-        canvas.height = Math.ceil(viewport.height);
-        await firstPage.render({ canvasContext: context, viewport }).promise;
-        const image = canvas.toDataURL('image/jpeg', 0.82);
-        canvas.width = 0;
-        canvas.height = 0;
-        if (!cancelled) setCover(image);
-        await pdfDocument.destroy();
-      } catch (error) {
-        console.warn(`Could not create cover thumbnail for ${book.title}:`, error);
-        if (!cancelled) setFailed(true);
-        if (pdfDocument) { try { await pdfDocument.destroy(); } catch { /* ignore cleanup errors */ } }
-      }
+    const cached = getStoredBookCover(book.id);
+
+    if (cached) {
+      setCover(cached);
+      return () => {
+        active = false;
+      };
     }
 
-    createCover();
+    setCover('');
+
+    createBookCover(book)
+      .then(image => {
+        if (active) setCover(image);
+      })
+      .catch(error => {
+        console.warn(
+          `Could not create cover for ${book.title}:`,
+          error
+        );
+
+        if (active) setFailed(true);
+      });
+
     return () => {
-      cancelled = true;
-      if (pdfDocument) { try { pdfDocument.destroy(); } catch { /* ignore cleanup errors */ } }
+      active = false;
     };
-  }, [book.id, book.status]);
+  }, [book.id]);
 
   return (
-    <Link to={`/intelligence/${book.id}`} className={`book-cover-card cover-tone-${index % 4} ${cover ? 'has-real-cover' : ''}`} aria-label={`Open ${book.title}`}>
+    <Link
+      to={`/intelligence/${book.id}`}
+      className={`book-cover-card cover-tone-${index % 4} ${
+        cover ? 'has-real-cover' : ''
+      }`}
+      aria-label={`Open ${book.title}`}
+    >
       {cover ? (
-        <img className="book-cover-thumbnail" src={cover} alt={`${book.title} front cover`} />
+        <img
+          className="book-cover-thumbnail"
+          src={cover}
+          alt={`${book.title} front cover`}
+          loading="eager"
+        />
       ) : (
         <>
           <span className="cover-monogram">L.</span>
-          <BookOpen size={27}/>
+          <BookOpen size={27} />
           <b>{book.title}</b>
-          <small>{failed ? 'LITROVA LIBRARY' : 'LOADING COVER'}</small>
+          <small>
+            {failed ? 'LITROVA LIBRARY' : 'LOADING COVER'}
+          </small>
         </>
       )}
     </Link>
   );
 }
+
 
 function BookCard({ book, index=0 }) {
   return <BorderGlow className="book-card-glow" backgroundColor="#fbf8f1" borderRadius={12} glowRadius={16} glowIntensity={0.32} glowColor="84 18 52" colors={["#69765d", "#b8ad8d", "#d8dfce"]}>

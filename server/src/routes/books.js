@@ -28,16 +28,57 @@ router.get('/', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Get the original PDF for reading and cover generation
+router.get('/:id/file', async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT original_file_name, pdf_data
+       FROM books
+       WHERE id = $1 AND user_id = $2`,
+      [req.params.id, req.user.id]
+    );
+
+    if (!result.rowCount) {
+      return res.status(404).json({ message: 'Book not found.' });
+    }
+
+    const book = result.rows[0];
+
+    if (!book.pdf_data) {
+      return res.status(404).json({
+        message: 'Original PDF is unavailable. Please upload this book again.'
+      });
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename*=UTF-8''${encodeURIComponent(book.original_file_name)}`
+    );
+    res.setHeader('Cache-Control', 'private, no-store');
+
+    res.send(book.pdf_data);
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/upload', upload.single('file'), async (req, res, next) => {
   let bookId;
   try {
     if (!req.file) return res.status(400).json({ message: 'Choose a PDF file first.' });
     const title = String(req.body.title || req.file.originalname.replace(/\.pdf$/i, '')).trim().slice(0, 180);
     const inserted = await pool.query(
-      `INSERT INTO books(user_id, title, original_file_name, status)
-       VALUES($1, $2, $3, 'processing') RETURNING id`,
-      [req.user.id, title || 'Untitled book', req.file.originalname]
-    );
+  `INSERT INTO books(user_id, title, original_file_name, pdf_data, status)
+   VALUES($1, $2, $3, $4, 'processing')
+   RETURNING id`,
+  [
+    req.user.id,
+    title || 'Untitled book',
+    req.file.originalname,
+    req.file.buffer
+  ]
+);
     bookId = inserted.rows[0].id;
 
     const extracted = await extractPdf(req.file.buffer);
