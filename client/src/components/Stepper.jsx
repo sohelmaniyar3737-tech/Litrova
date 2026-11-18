@@ -20,10 +20,12 @@ export default function Stepper({
   nextButtonText = 'Continue',
   disableStepIndicators = false,
   renderStepIndicator,
+  completedContent,
   ...rest
 }) {
   const [currentStep, setCurrentStep] = useState(initialStep);
   const [direction, setDirection] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const stepsArray = Children.toArray(children);
   const totalSteps = stepsArray.length;
   const isCompleted = currentStep > totalSteps;
@@ -31,11 +33,7 @@ export default function Stepper({
 
   const updateStep = newStep => {
     setCurrentStep(newStep);
-    if (newStep > totalSteps) {
-      onFinalStepCompleted();
-    } else {
-      onStepChange(newStep);
-    }
+    onStepChange(newStep);
   };
 
   const handleBack = () => {
@@ -52,9 +50,18 @@ export default function Stepper({
     }
   };
 
-  const handleComplete = () => {
-    setDirection(1);
-    updateStep(totalSteps + 1);
+  const handleComplete = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const result = await onFinalStepCompleted();
+      if (result === false) return;
+      setDirection(1);
+      setCurrentStep(totalSteps + 1);
+      onStepChange(totalSteps + 1);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -95,14 +102,20 @@ export default function Stepper({
           })}
         </div>
 
-        <StepContentWrapper
-          isCompleted={isCompleted}
-          currentStep={currentStep}
-          direction={direction}
-          className={`step-content-default ${contentClassName}`}
-        >
-          {stepsArray[currentStep - 1]}
-        </StepContentWrapper>
+        {isCompleted ? (
+          <div className={`step-completed-content ${contentClassName}`}>
+            {completedContent}
+          </div>
+        ) : (
+          <StepContentWrapper
+            isCompleted={false}
+            currentStep={currentStep}
+            direction={direction}
+            className={`step-content-default ${contentClassName}`}
+          >
+            {stepsArray[currentStep - 1]}
+          </StepContentWrapper>
+        )}
 
         {!isCompleted && (
           <div className={`footer-container ${footerClassName}`}>
@@ -116,8 +129,13 @@ export default function Stepper({
                   {backButtonText}
                 </button>
               )}
-              <button onClick={isLastStep ? handleComplete : handleNext} className="next-button" {...nextButtonProps}>
-                {isLastStep ? 'Complete' : nextButtonText}
+              <button
+                onClick={isLastStep ? handleComplete : handleNext}
+                className="next-button"
+                {...nextButtonProps}
+                disabled={isSubmitting || nextButtonProps.disabled}
+              >
+                {isSubmitting ? 'Uploading…' : isLastStep ? 'Complete' : nextButtonText}
               </button>
             </div>
           </div>
@@ -201,9 +219,9 @@ function StepIndicator({ step, currentStep, onClickStep, disableStepIndicators }
     <motion.div onClick={handleClick} className="step-indicator" style={disableStepIndicators ? { pointerEvents: 'none', opacity: 0.5 } : {}} animate={status} initial={false}>
       <motion.div
         variants={{
-          inactive: { scale: 1, backgroundColor: '#222', color: '#a3a3a3' },
-          active: { scale: 1, backgroundColor: '#5227FF', color: '#5227FF' },
-          complete: { scale: 1, backgroundColor: '#5227FF', color: '#3b82f6' }
+          inactive: { scale: 1, backgroundColor: '#252F25', color: '#A9B99A' },
+          active: { scale: 1, backgroundColor: '#829675', color: '#FFFFFF' },
+          complete: { scale: 1, backgroundColor: '#69765D', color: '#FFFFFF' }
         }}
         transition={{ duration: 0.3 }}
         className="step-indicator-inner"
@@ -211,7 +229,7 @@ function StepIndicator({ step, currentStep, onClickStep, disableStepIndicators }
         {status === 'complete' ? (
           <CheckIcon className="check-icon" />
         ) : status === 'active' ? (
-          <div className="active-dot" />
+          <span className="step-number">{step}</span>
         ) : (
           <span className="step-number">{step}</span>
         )}
@@ -223,7 +241,7 @@ function StepIndicator({ step, currentStep, onClickStep, disableStepIndicators }
 function StepConnector({ isComplete }) {
   const lineVariants = {
     incomplete: { width: 0, backgroundColor: 'transparent' },
-    complete: { width: '100%', backgroundColor: '#5227FF' }
+    complete: { width: '100%', backgroundColor: '#A9B99A' }
   };
 
   return (

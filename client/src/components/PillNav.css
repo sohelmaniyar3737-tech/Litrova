@@ -6,7 +6,7 @@
 .pill-nav-items{display:flex;align-items:center}
 .pill-list{display:flex;align-items:center;gap:7px;list-style:none;margin:0;padding:0}
 .pill-list li{margin:0;padding:0}
-.pill{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 17px;border-radius:999px;overflow:hidden;color:var(--pill-text);font-size:12px;font-weight:600;white-space:nowrap;text-decoration:none;transition:color .2s,background .2s}
+.pill{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 17px;border-radius:999px;overflow:hidden;color:var(--pill-text);font-size:12px;font-weight:600;white-space:nowrap;text-decoration:none;transition:color .2s,background-color .2s}
 .pill:hover,.pill.is-active{color:var(--hover-text)}
 .hover-circle{position:absolute;left:50%;bottom:0;z-index:-1;border-radius:50%;background:var(--pill-bg);pointer-events:none}
 .label-stack{position:relative;display:block;overflow:hidden;line-height:1.2}
@@ -19,46 +19,38 @@
 .mobile-menu-list{display:grid;gap:4px;list-style:none;margin:0;padding:0}
 .mobile-menu-link{display:flex;align-items:center;min-height:45px;padding:0 14px;border-radius:10px;color:var(--ink);font-size:13px;font-weight:600}
 .mobile-menu-link:hover,.mobile-menu-link.is-active{background:#e6e9df;color:var(--olive-dark)}
-@media(max-width:780px){
-  .pill-nav{gap:14px;min-height:48px}
-  .pill-logo{width:42px;height:42px;border-radius:12px}
-  .desktop-only{display:none!important}
-  .mobile-only{display:flex}
-  .pill-nav{justify-content:space-between}
-  .pill-nav-container{flex:1}
-  .mobile-menu-popover{left:0;right:0}
-}
+@media(max-width:780px){.pill-nav{gap:14px;min-height:48px}.pill-logo{width:42px;height:42px;border-radius:12px}.desktop-only{display:none!important}.mobile-only{display:flex}.pill-nav{justify-content:space-between}.pill-nav-container{flex:1}.mobile-menu-popover{left:0;right:0}}
 @media(prefers-reduced-motion:reduce){.pill,.mobile-menu-link{transition:none}}
+.landing-nav .pill{background:transparent!important;box-shadow:none!important;color:var(--ink)!important;padding-inline:15px}
+.landing-nav .pill .hover-circle{background:var(--pill-bg)}
+.landing-nav .pill .label-stack{position:relative;z-index:1}
+.landing-nav .pill .pill-label{color:var(--ink)}
+.landing-nav .pill .pill-label-hover{color:var(--base)}
+.landing-nav .pill:hover,.landing-nav .pill:focus-visible{color:var(--hover-text)!important;outline-offset:4px}
+.landing-nav .pill:focus-visible .hover-circle{transform:translateX(-50%) scale(1.2)!important}
+@media(hover:none){.landing-nav .pill{padding-inline:12px}}
 
 
-/* Litrova: keep nav labels quiet until hover, then reveal the animated olive pill. */
-.landing-nav .pill {
+/* Landing navbar logo size correction */
+.landing-nav .pill-logo {
+  display: inline-flex !important;
+  width: 46px !important;
+  height: 46px !important;
+  min-width: 46px !important;
+  max-width: 46px !important;
+  flex: 0 0 46px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-radius: 12px !important;
   background: transparent !important;
-  box-shadow: none !important;
-  color: var(--ink) !important;
-  padding-inline: 15px;
 }
-.landing-nav .pill .hover-circle {
-  background: var(--pill-bg);
-}
-.landing-nav .pill .label-stack {
-  position: relative;
-  z-index: 1;
-}
-.landing-nav .pill .pill-label {
-  color: var(--ink);
-}
-.landing-nav .pill .pill-label-hover {
-  color: var(--base);
-}
-.landing-nav .pill:hover,
-.landing-nav .pill:focus-visible {
-  color: var(--hover-text) !important;
-  outline-offset: 4px;
-}
-.landing-nav .pill:focus-visible .hover-circle {
-  transform: translateX(-50%) scale(1.2) !important;
-}
-@media (hover: none) {
-  .landing-nav .pill { padding-inline: 12px; }
+
+.landing-nav .pill-logo .landing-logo-image {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+  margin: 0 !important;
 }

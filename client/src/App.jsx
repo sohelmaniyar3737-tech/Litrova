@@ -306,87 +306,236 @@ function Brand({ small = false }) { return <Link to="/dashboard" className={`bra
 
 
 
+
 function Landing({ onStart }) {
-
-
-
-  return <main className="landing-page">
-
-
-
-    <header className="landing-nav wrap" id="top">
-      <PillNav
-        logo="/litrova-logo.jpeg"
-        logoAlt="Litrova"
-        logoHref="#top"
-        items={[
-          { label: 'Experience', href: '#experience' },
-          { label: 'How it works', href: '#how' },
-          { label: 'Our approach', href: '#principles' }
-        ]}
-        baseColor="#f1eee3"
-        pillColor="#69765d"
-        hoveredPillTextColor="#20231e"
-        pillTextColor="var(--ink)"
-      />
-      <button className="button-container landing-nav-cta" onClick={onStart}><span className="button-border"><span className="button-inner">Open Litrova <ArrowUpRight size={16}/></span></span></button>
-    </header>
-
-
-
-    <section className="landing-hero wrap"><div className="hero-copy"><div className="eyebrow"><span/> A NEW WAY TO EXPERIENCE BOOKS</div><h1>Some books deserve<br/>a <em>conversation.</em></h1><p>Step inside the pages. Ask better questions, uncover hidden connections, and explore the ideas that stay with you.</p><div className="hero-actions"><button className="button-container" onClick={onStart}><span className="button-border"><span className="button-inner">Enter your library <ArrowUpRight size={17}/></span></span></button><a className="quiet-link" href="#how">Discover how it works <ChevronRight size={16}/></a></div><div className="hero-foot"><span className="tiny-orbit"><BookOpen size={14}/></span> A quieter, deeper way to read.</div></div>
-
-
-
-      <div className="hero-visual" aria-label="Litrova book illustration"><LightRays className="hero-rays" raysColor="#879477" raysSpeed={0.35} lightSpread={0.7} rayLength={1.4} followMouse={false} noiseAmount={0.025} distortion={0.015} lightMode /><div className="visual-halo halo-a"/><div className="visual-halo halo-b"/><div className="floating-tag tag-a"><Sparkles size={14}/> Ideas, connected.</div><div className="hero-book"><div className="hero-book-spine"/><div className="hero-book-cover"><span className="cover-symbol">L.</span><span className="cover-heading">The art<br/>of being<br/><i>human.</i></span><span className="cover-caption">A LITROVA READING EXPERIENCE</span></div></div><div className="floating-tag tag-b"><Quote size={14}/> Every page has more to say.</div><span className="visual-caption">READ · REFLECT · RESPOND</span></div></section>
-
-
-
-    <section className="landing-section wrap" id="experience"><div className="section-heading"><span className="eyebrow">BEYOND THE PAGE</span><h2>Don't just read the story.<br/><em>Step into it.</em></h2><p>Litrova turns your books and documents into thoughtful companions. Bring your curiosity; the pages bring the context.</p></div><div className="feature-grid"><Feature n="01" icon={UploadCloud} title="Bring your book" text="Upload a PDF and let Litrova prepare its ideas and passages for exploration."/><Feature n="02" icon={MessageCircle} title="Start a conversation" text="Ask questions in your own words. Follow a thought wherever it leads."/><Feature n="03" icon={Quote} title="Go to the source" text="Explore the passages behind an answer and keep the book in view."/></div></section>
-
-
-
-    <section className="approach-section wrap" id="principles">
-      <div className="approach-intro">
-        <span className="eyebrow">THE LITROVA APPROACH</span>
-        <h2>Reading is just the beginning.<br/><em>Understanding is the journey.</em></h2>
-        <p>Litrova helps you move beyond turning pages. Bring your books into a space where you can ask questions, explore ideas, and keep the insights that matter.</p>
-      </div>
-      <div className="approach-grid">
-        <article className="approach-card">
-          <span className="approach-number">01</span>
-          <div className="approach-icon"><BookOpen size={21}/></div>
-          <h3>Make sense of what you read</h3>
-          <p>Bring your PDFs and books into one reading space. Revisit ideas and understand difficult passages with helpful context.</p>
-        </article>
-        <article className="approach-card">
-          <span className="approach-number">02</span>
-          <div className="approach-icon"><BrainCircuit size={21}/></div>
-          <h3>Ask, explore, go deeper</h3>
-          <p>Ask questions in your own words, follow your curiosity, and explore answers alongside the source material.</p>
-        </article>
-        <article className="approach-card">
-          <span className="approach-number">03</span>
-          <div className="approach-icon"><Bookmark size={21}/></div>
-          <h3>Keep the ideas that stay</h3>
-          <p>Collect useful passages and notes so meaningful discoveries are easier to revisit when you need them.</p>
-        </article>
-      </div>
-    </section>
-
-    <section className="landing-cta wrap" id="how"><div><span className="eyebrow">YOUR NEXT CHAPTER</span><h2>A library that<br/><em>talks back.</em></h2></div><button className="button-container button-container-invert" onClick={onStart}><span className="button-border"><span className="button-inner">Start exploring <ArrowUpRight size={17}/></span></span></button></section>
-
-
-
-    <footer className="landing-footer wrap"><Brand/><span>Where Books Come Alive.</span><span>© 2026 Litrova</span></footer>
-
-
-
-  </main>;
-
-
-
+  return (
+    <main className="landing-page">
+      <nav className="landing-nav wrap" id="top">
+        <PillNav
+          logo={
+  <img
+    src="/litrova-logo.jpeg"
+    alt="Litrova"
+    className="landing-logo-image"
+  />
 }
+          logoHref="#top"
+          items={[
+            { label: 'Experience', href: '#experience' },
+            { label: 'How it works', href: '#how' },
+            { label: 'Our approach', href: '#principles' }
+          ]}
+          baseColor="#eee9de"
+          pillColor="#829675"
+          hoveredPillTextColor="#111610"
+          pillTextColor="#eee9de"
+          initialLoadAnimation={true}
+        />
+
+        <button className="button-container" onClick={onStart}>
+          <span className="button-border">
+            <span className="button-inner">
+              Open Litrova <ArrowUpRight size={16} />
+            </span>
+          </span>
+        </button>
+      </nav>
+
+      {/* HERO SECTION */}
+      <section className="landing-hero wrap">
+        <div className="hero-copy">
+          <div className="eyebrow">
+            <span /> A NEW WAY TO EXPERIENCE BOOKS
+          </div>
+
+          <h1>
+            Some books deserve<br />
+            a <em>conversation.</em>
+          </h1>
+
+          <p>
+            Step inside the pages. Ask better questions, uncover
+            hidden connections, and explore the ideas that stay with you.
+          </p>
+
+          <div className="hero-actions">
+            <button className="button-container" onClick={onStart}>
+              <span className="button-border">
+                <span className="button-inner">
+                  Enter your library <ArrowUpRight size={17} />
+                </span>
+              </span>
+            </button>
+
+            <a className="quiet-link" href="#how">
+              Discover how it works <ChevronRight size={16} />
+            </a>
+          </div>
+
+          <div className="hero-foot">
+            <span className="tiny-orbit">
+              <BookOpen size={14} />
+            </span>
+            A quieter, deeper way to read.
+          </div>
+        </div>
+
+        <div className="hero-visual" aria-label="Litrova book illustration">
+          <LightRays
+            className="hero-rays"
+            raysColor="#879477"
+            raysSpeed={0.35}
+            lightSpread={0.7}
+            rayLength={1.4}
+            followMouse={false}
+            noiseAmount={0.025}
+            distortion={0.015}
+            lightMode
+          />
+
+          <div className="visual-halo halo-a" />
+          <div className="visual-halo halo-b" />
+
+          <div className="floating-tag tag-a">
+            <Sparkles size={14} /> Ideas, connected.
+          </div>
+
+          <div className="hero-book">
+            <div className="hero-book-spine" />
+            <div className="hero-book-cover">
+              <span className="cover-symbol">L.</span>
+              <span className="cover-heading">
+                The art<br />
+                of being<br />
+                <i>human.</i>
+              </span>
+              <span className="cover-caption">
+                A LITROVA READING EXPERIENCE
+              </span>
+            </div>
+          </div>
+
+          <div className="floating-tag tag-b">
+            <Quote size={14} /> Every page has more to say.
+          </div>
+
+          <span className="visual-caption">
+            READ · REFLECT · RESPOND
+          </span>
+        </div>
+      </section>
+
+      {/* OUR APPROACH — SEPARATE SECTION */}
+      <section className="landing-section wrap" id="principles">
+        <div className="section-heading">
+          <span className="eyebrow">OUR APPROACH</span>
+
+          <h2>
+            Read with curiosity.<br />
+            <em>Understand with context.</em>
+          </h2>
+
+          <p>
+            We believe books are more than pages. They are ideas,
+            perspectives and connections worth exploring.
+          </p>
+        </div>
+
+        <div className="feature-grid">
+          <Feature
+            n="01"
+            icon={BookOpen}
+            title="Stay close to the source"
+            text="Explore answers alongside the passages and ideas that inspired them."
+          />
+
+          <Feature
+            n="02"
+            icon={BrainCircuit}
+            title="Think beyond the page"
+            text="Connect concepts, question assumptions and discover new perspectives."
+          />
+
+          <Feature
+            n="03"
+            icon={MessageCircle}
+            title="Make reading personal"
+            text="Follow your curiosity through conversations shaped around your books."
+          />
+        </div>
+      </section>
+
+      {/* EXPERIENCE SECTION */}
+      <section className="landing-section wrap" id="experience">
+        <div className="section-heading">
+          <span className="eyebrow">BEYOND THE PAGE</span>
+
+          <h2>
+            Don't just read the story.<br />
+            <em>Step into it.</em>
+          </h2>
+
+          <p>
+            Litrova turns your books and documents into thoughtful companions.
+            Bring your curiosity; the pages bring the context.
+          </p>
+        </div>
+
+        <div className="feature-grid">
+          <Feature
+            n="01"
+            icon={UploadCloud}
+            title="Bring your book"
+            text="Upload a PDF and let Litrova prepare its ideas and passages for exploration."
+          />
+
+          <Feature
+            n="02"
+            icon={MessageCircle}
+            title="Start a conversation"
+            text="Ask questions in your own words. Follow a thought wherever it leads."
+          />
+
+          <Feature
+            n="03"
+            icon={Quote}
+            title="Go to the source"
+            text="Explore the passages behind an answer and keep the book in view."
+          />
+        </div>
+      </section>
+
+      {/* FINAL CTA */}
+      <section className="landing-cta wrap" id="how">
+        <div>
+          <span className="eyebrow">YOUR NEXT CHAPTER</span>
+          <h2>
+            A library that<br />
+            <em>talks back.</em>
+          </h2>
+        </div>
+
+        <button
+          className="button-container button-container-invert"
+          onClick={onStart}
+        >
+          <span className="button-border">
+            <span className="button-inner">
+              Start exploring <ArrowUpRight size={17} />
+            </span>
+          </span>
+        </button>
+      </section>
+
+      <footer className="landing-footer wrap">
+        <Brand />
+        <span>Where Books Come Alive.</span>
+        <span>© 2026 Litrova</span>
+      </footer>
+    </main>
+  );
+}
+
 
 
 
@@ -581,103 +730,54 @@ function PageIntro({ eyebrow, title, description, action }) { return <div classN
 
 
 
-// Cover thumbnails are shared across Dashboard and Library and persisted in localStorage.
-// This prevents downloading and rendering the same PDF again on every route change.
-const bookCoverCache = new Map();
-const bookCoverRequests = new Map();
-
-function getStoredBookCover(bookId) {
-  const key = String(bookId);
-  if (bookCoverCache.has(key)) return bookCoverCache.get(key);
-  try {
-    const stored = localStorage.getItem(`litrova_cover_${key}`);
-    if (stored) {
-      bookCoverCache.set(key, stored);
-      return stored;
-    }
-  } catch (error) {
-    console.warn('Could not read cached book cover:', error);
-  }
-  return '';
-}
-
-function createBookCover(book) {
-  const key = String(book.id);
-  const cached = getStoredBookCover(key);
-  if (cached) return Promise.resolve(cached);
-  if (bookCoverRequests.has(key)) return bookCoverRequests.get(key);
-
-  const request = (async () => {
-    let pdfDocument;
-    try {
-      const file = await fetchFile(`/books/${book.id}/file`);
-      const data = await file.arrayBuffer();
-      pdfDocument = await pdfjsLib.getDocument({ data }).promise;
-      const firstPage = await pdfDocument.getPage(1);
-      const baseViewport = firstPage.getViewport({ scale: 1 });
-      const scale = Math.min(280 / baseViewport.width, 380 / baseViewport.height, 0.72);
-      const viewport = firstPage.getViewport({ scale });
-      const canvas = document.createElement('canvas');
-      const context = canvas.getContext('2d', { alpha: false });
-      if (!context) throw new Error('Canvas is unavailable.');
-
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      await firstPage.render({ canvasContext: context, viewport }).promise;
-      const image = canvas.toDataURL('image/jpeg', 0.76);
-      canvas.width = 0;
-      canvas.height = 0;
-
-      // Keep an in-memory copy even if browser storage is full or unavailable.
-      bookCoverCache.set(key, image);
-      try {
-        localStorage.setItem(`litrova_cover_${key}`, image);
-      } catch (storageError) {
-        console.warn('Book cover generated but could not be persisted:', storageError);
-      }
-      return image;
-    } finally {
-      if (pdfDocument) {
-        try { await pdfDocument.destroy(); } catch { /* document may already be closed */ }
-      }
-    }
-  })();
-
-  bookCoverRequests.set(key, request);
-  request.finally(() => {
-    if (bookCoverRequests.get(key) === request) bookCoverRequests.delete(key);
-  }).catch(() => {});
-  return request;
-}
-
 function BookCoverThumbnail({ book, index = 0 }) {
-  const [cover, setCover] = useState(() => getStoredBookCover(book.id));
+  const [cover, setCover] = useState('');
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    setFailed(false);
-    const cached = getStoredBookCover(book.id);
-    if (cached) {
-      setCover(cached);
-      return () => { active = false; };
+    let cancelled = false;
+    let pdfDocument;
+
+    async function createCover() {
+      try {
+        const file = await fetchFile(`/books/${book.id}/file`);
+        const data = await file.arrayBuffer();
+        pdfDocument = await pdfjsLib.getDocument({ data }).promise;
+        if (cancelled) { await pdfDocument.destroy(); return; }
+
+        const firstPage = await pdfDocument.getPage(1);
+        const baseViewport = firstPage.getViewport({ scale: 1 });
+        const scale = Math.min(320 / baseViewport.width, 420 / baseViewport.height, 0.8);
+        const viewport = firstPage.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d', { alpha: false });
+        if (!context) throw new Error('Canvas is unavailable.');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        await firstPage.render({ canvasContext: context, viewport }).promise;
+        const image = canvas.toDataURL('image/jpeg', 0.82);
+        canvas.width = 0;
+        canvas.height = 0;
+        if (!cancelled) setCover(image);
+        await pdfDocument.destroy();
+      } catch (error) {
+        console.warn(`Could not create cover thumbnail for ${book.title}:`, error);
+        if (!cancelled) setFailed(true);
+        if (pdfDocument) { try { await pdfDocument.destroy(); } catch { /* ignore cleanup errors */ } }
+      }
     }
 
-    setCover('');
-    createBookCover(book)
-      .then(image => { if (active) setCover(image); })
-      .catch(error => {
-        console.warn(`Could not create cover thumbnail for ${book.title}:`, error);
-        if (active) setFailed(true);
-      });
-
-    return () => { active = false; };
-  }, [book.id]);
+    createCover();
+    return () => {
+      cancelled = true;
+      if (pdfDocument) { try { pdfDocument.destroy(); } catch { /* ignore cleanup errors */ } }
+    };
+  }, [book.id, book.status]);
 
   return (
     <Link to={`/intelligence/${book.id}`} className={`book-cover-card cover-tone-${index % 4} ${cover ? 'has-real-cover' : ''}`} aria-label={`Open ${book.title}`}>
       {cover ? (
-        <img className="book-cover-thumbnail" src={cover} alt={`${book.title} front cover`} loading="eager" />
+        <img className="book-cover-thumbnail" src={cover} alt={`${book.title} front cover`} />
       ) : (
         <>
           <span className="cover-monogram">L.</span>
@@ -725,7 +825,32 @@ function LibraryPage({ books, loading, reload, notify, setActiveBook }) {
 
 
 
-  async function uploadSelectedFile(){if(!file)return;setUploading(true);try{const body=new FormData();body.append('file',file);body.append('title',title);const result=await api('/books/upload',{method:'POST',body});notify(result.message||'Book uploaded.');setFile(null);setTitle('');await reload();}catch(err){notify(err.message);}finally{setUploading(false);}}
+ async function uploadSelectedFile() {
+  if (!file) return false;
+
+  setUploading(true);
+
+  try {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('title', title);
+
+    const result = await api('/books/upload', {
+      method: 'POST',
+      body
+    });
+
+    notify(result.message || 'Book uploaded.');
+    await reload();
+
+    return true;
+  } catch (err) {
+    notify(err.message);
+    return false;
+  } finally {
+    setUploading(false);
+  }
+}
 
 
 
@@ -737,7 +862,30 @@ function LibraryPage({ books, loading, reload, notify, setActiveBook }) {
 
 
 
-    {file&&<section className="upload-stepper-card" aria-label="Prepare a book upload"><div className="upload-stepper-heading"><div><span className="eyebrow">ADD TO YOUR LIBRARY</span><h3>Let's prepare your book.</h3></div><button type="button" className="icon-btn" aria-label="Cancel upload" onClick={()=>{setFile(null);setTitle('');}}><X size={17}/></button></div><Stepper initialStep={1} onFinalStepCompleted={uploadSelectedFile} nextButtonText="Continue" backButtonText="Back" nextButtonProps={{disabled:uploading}}><Step><div className="upload-step-content"><span className="upload-step-number">01 / FILE</span><h4>Your document is selected</h4><div className="upload-file upload-file-step"><FileText size={22}/><span><b>{file.name}</b><small>{(file.size/1024/1024).toFixed(1)} MB · PDF document</small></span></div><p>Litrova will extract the text and prepare it for book conversations.</p></div></Step><Step><div className="upload-step-content"><span className="upload-step-number">02 / DETAILS</span><h4>Give your book a name</h4><label className="upload-title-field">Book title <span>Optional</span><input value={title} onChange={e=>setTitle(e.target.value)} maxLength={180} placeholder="e.g. Dracula by Bram Stoker"/></label><p>You can leave this blank and use the uploaded file name.</p></div></Step><Step><div className="upload-step-content"><span className="upload-step-number">03 / READY</span><h4>Everything looks ready.</h4><div className="upload-review-row"><FileText size={19}/><div><b>{title.trim()||file.name.replace(/\.pdf$/i,'')}</b><small>{(file.size/1024/1024).toFixed(1)} MB · PDF</small></div></div><p>Choose Complete to upload your document and start processing it.</p>{uploading&&<div className="upload-processing"><LatticeLoader label="Preparing your book" color="#69765d" cellSize={5} fontSize={11} showTimer={false}/></div>}</div></Step></Stepper></section>}
+    {file&&<section className="upload-stepper-card" aria-label="Prepare a book upload"><div className="upload-stepper-heading"><div><span className="eyebrow">ADD TO YOUR LIBRARY</span><h3>Let's prepare your book.</h3></div><button type="button" className="icon-btn" aria-label="Cancel upload" onClick={()=>{setFile(null);setTitle('');}}><X size={17}/></button></div><Stepper
+  initialStep={1}
+  onFinalStepCompleted={uploadSelectedFile}
+  nextButtonText="Continue"
+  backButtonText="Back"
+  nextButtonProps={{ disabled: uploading }}
+  completedContent={
+    <div className="upload-success">
+      <CheckCircle2 size={38} />
+      <span className="eyebrow">UPLOAD COMPLETE</span>
+      <h4>Your book is uploaded successfully!</h4>
+      <p>Please refresh your library to see it.</p>
+      <button
+        className="button-solid"
+        onClick={() => {
+          setFile(null);
+          setTitle('');
+        }}
+      >
+        Done
+      </button>
+    </div>
+  }
+><Step><div className="upload-step-content"><span className="upload-step-number">01 / FILE</span><h4>Your document is selected</h4><div className="upload-file upload-file-step"><FileText size={22}/><span><b>{file.name}</b><small>{(file.size/1024/1024).toFixed(1)} MB · PDF document</small></span></div><p>Litrova will extract the text and prepare it for book conversations.</p></div></Step><Step><div className="upload-step-content"><span className="upload-step-number">02 / DETAILS</span><h4>Give your book a name</h4><label className="upload-title-field">Book title <span>Optional</span><input value={title} onChange={e=>setTitle(e.target.value)} maxLength={180} placeholder="e.g. Dracula by Bram Stoker"/></label><p>You can leave this blank and use the uploaded file name.</p></div></Step><Step><div className="upload-step-content"><span className="upload-step-number">03 / READY</span><h4>Everything looks ready.</h4><div className="upload-review-row"><FileText size={19}/><div><b>{title.trim()||file.name.replace(/\.pdf$/i,'')}</b><small>{(file.size/1024/1024).toFixed(1)} MB · PDF</small></div></div><p>Choose Complete to upload your document and start processing it.</p>{uploading&&<div className="upload-processing"><LatticeLoader label="Preparing your book" color="#69765d" cellSize={5} fontSize={11} showTimer={false}/></div>}</div></Step></Stepper></section>}
 
 
 
@@ -1587,7 +1735,7 @@ function IntelligencePage({ book, notify }) {
 
 
 
-        {sending && <div className="chat-message assistant"><span className="chat-avatar"><BookOpen size={16}/></span><div><small>Litrova</small><p className="muted"><LatticeLoader label="Thinking through the pages" color="#69765d" cellSize={5} fontSize={11} showTimer={false}/></p></div></div>}
+        {sending && <div className="chat-message assistant"><span className="chat-avatar"><BookOpen size={16}/></span><div><small>Litrova</small><p className="muted"><LatticeLoader label="Thinking through the pages" pattern="dots" grid={3} color="#A9B99A" cellSize={7} gap={3} fontSize={11} glow glowColor="#A9B99A" showTimer={false}/></p></div></div>}
 
 
 
