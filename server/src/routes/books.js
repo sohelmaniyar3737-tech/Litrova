@@ -96,8 +96,39 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
       );
     }
 
-    await pool.query("UPDATE books SET status = 'ready' WHERE id = $1", [bookId]);
-    res.status(201).json({ message: 'Your book is ready to explore.', book: { id: bookId, title, pageCount: extracted.pageCount, chunkCount: chunks.length, status: 'ready' } });
+    await pool.query(
+  "UPDATE books SET status = 'ready' WHERE id = $1",
+  [bookId]
+);
+
+// Queue character extraction without making book upload depend on Groq.
+try {
+  await pool.query(
+    `INSERT INTO character_extraction_jobs (book_id, status)
+     VALUES ($1, 'queued')
+     ON CONFLICT (book_id) DO NOTHING`,
+    [bookId]
+  );
+
+  console.log(`Character extraction queued for book ${bookId}`);
+} catch (queueError) {
+  // The book remains ready even if queue insertion fails.
+  console.error(
+    'Could not queue character extraction:',
+    queueError.message
+  );
+}
+
+res.status(201).json({
+  message: 'Your book is ready to explore.',
+  book: {
+    id: bookId,
+    title,
+    pageCount: extracted.pageCount,
+    chunkCount: chunks.length,
+    status: 'ready'
+  }
+});
   } catch (error) {
     if (bookId) {
       await pool.query("UPDATE books SET status = 'failed', processing_error = $2 WHERE id = $1", [bookId, String(error.message).slice(0, 500)]).catch(() => {});

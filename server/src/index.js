@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.js';
 import bookRoutes from './routes/books.js';
 import chatRoutes from './routes/chat.js';
 import { requireAuth } from './middleware/auth.js';
+import { startCharacterWorker } from './workers/characterWorker.js';
 
 const app = express();
 const port = Number(process.env.PORT || 5001);
@@ -40,14 +41,44 @@ app.use((error, _req, res, _next) => {
 
 async function start() {
   try {
-    // Jobs run in this API process. Mark interrupted jobs clearly after a restart.
-    await pool.query(`UPDATE books SET status = 'failed', processing_stage = 'failed',
-      processing_error = 'Processing was interrupted because the API server restarted. Please upload the PDF again.',
-      updated_at = NOW() WHERE status = 'processing'`);
+    // Recover interrupted book processing jobs.
+    await pool.query(`
+      UPDATE books
+         SET status = 'failed',
+             processing_stage = 'failed',
+             processing_error = 'Processing was interrupted because the API server restarted. Please upload the PDF again.',
+             updated_at = NOW()
+       WHERE status = 'processing'
+    `);
+
+    // Recover ready books that don't yet have a character extraction job.
+    await pool.query(`
+      INSERT INTO character_extraction_jobs (book_id, status)
+      SELECT b.id, 'queued'
+        FROM books b
+       WHERE b.status = 'ready'
+         AND NOT EXISTS (
+           SELECT 1
+             FROM character_extraction_jobs j
+            WHERE j.book_id = b.id
+         )
+      ON CONFLICT (book_id) DO NOTHING
+    `);
+
   } catch (error) {
-    console.error('Could not reconcile interrupted book jobs:', error.message);
+    console.error('Could not reconcile startup jobs:', error.message);
   }
-  app.listen(port, () => console.log(`Litrova API running at http://localhost:${port}`));
+
+  // Start the character extraction worker.
+  try {
+    await startCharacterWorker();
+  } catch (error) {
+    console.error('Character worker startup failed:', error.message);
+  }
+
+  app.listen(port, () => {
+    console.log(`Litrova API running at http://localhost:${port}`);
+  });
 }
 
 start();
