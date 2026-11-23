@@ -4,7 +4,7 @@ import { getGroq } from '../config/groq.js';
 
 const MODEL = process.env.GROQ_CHAT_MODEL || 'openai/gpt-oss-120b';
 const DISCOVERY_BATCH_SIZE = 1;
-const DETAIL_BATCH_SIZE = 2;
+const DETAIL_BATCH_SIZE = 1;
 const MAX_EVIDENCE_PER_CANDIDATE = 8;
 const DISCOVERY_CONTENT_LIMIT = 7000;
 
@@ -360,38 +360,32 @@ function mergeCandidate(candidateMap, raw, batch) {
 
 // STAGE 1: DISCOVER CHARACTERS
 
+
 async function discoverCandidates(chunks) {
   const candidateMap = new Map();
 
   const systemPrompt = `
-You are a literary character discovery assistant.
+You identify important characters in literary books.
 
-Identify only characters who have meaningful impact on the story.
+Find only characters who significantly affect the story,
+its main conflict, important decisions, or major events.
 
-Do not include incidental names or ordinary mentions.
+Ignore incidental people and simple name mentions.
 
-Return compact valid JSON:
+Return one valid JSON object in this exact format:
 
 {
   "candidates": [
     {
-      "canonical_name": "character name",
+      "canonical_name": "Character name",
       "aliases": [],
-      "role_hint": "short role",
-      "actions": ["important action"],
-      "relationships": [
-        {
-          "target_name": "other character",
-          "relationship_type": "short label",
-          "description": "short explanation",
-          "evidence_chunk_id": 123
-        }
-      ],
+      "role_hint": "Short role",
+      "actions": ["Important action"],
       "evidence": [
         {
           "chunk_id": 123,
           "evidence_type": "action",
-          "evidence_text": "short supporting evidence"
+          "evidence_text": "Short evidence"
         }
       ]
     }
@@ -399,15 +393,28 @@ Return compact valid JSON:
 }
 
 Rules:
-- Use only supplied chunks and IDs.
-- Maximum 1 evidence item per candidate.
-- Evidence text maximum 120 characters.
-- Maximum 2 actions per candidate.
-- Maximum 2 relationships per candidate.
-- Do not generate personality, motivations, beliefs or summaries.
-- Do not invent page numbers or chunk IDs.
-- If no significant character exists, return {"candidates":[]}.
-- Return valid JSON only. No markdown.
+- Use only characters supported by the supplied text.
+- Use exact supplied chunk IDs.
+- Maximum 1 evidence item per character.
+- Maximum 1 action per character.
+- Evidence text maximum 100 characters.
+- Do not invent characters, events, or IDs.
+- Do not include relationships or detailed profiles.
+- Return {"candidates":[]} if no important character is found.
+- Output valid JSON only. No markdown or explanations.
+
+STRICT JSON FORMATTING RULES:
+- Return syntactically valid JSON that can be parsed by JSON.parse().
+- Never put unescaped double quotes inside string values.
+- Do not include double quote characters in evidence_text.
+- Do not include raw line breaks inside JSON string values.
+- Keep every evidence_text on a single line.
+- Replace line breaks in evidence with spaces.
+- Do not use trailing commas.
+- Escape special characters correctly.
+- Keep evidence_text concise and under 100 characters.
+- If dialogue contains quotation marks, omit those quotation marks from evidence_text.
+- Before responding, verify that the entire output is valid JSON.
 `;
 
   for (let i = 0; i < chunks.length; i += DISCOVERY_BATCH_SIZE) {
@@ -417,13 +424,13 @@ Rules:
       chunk_id: Number(chunk.id),
       page_start: chunk.page_start,
       page_end: chunk.page_end,
-      content: String(chunk.content || '').slice(0, 2500)
+      content: String(chunk.content || '').slice(0, 2000)
     }));
 
     const result = await requestJson(
       systemPrompt,
-      `Discover important characters:\n${JSON.stringify(context)}`,
-      900
+      JSON.stringify(context),
+      1600
     );
 
     const found = Array.isArray(result.candidates)
@@ -444,6 +451,7 @@ Rules:
   );
 }
 
+
 // STAGE 2: DYNAMIC IMPORTANCE RANKING
 
 
@@ -451,8 +459,8 @@ Rules:
 async function rankCandidates(candidates, bookTitle) {
   if (!candidates.length) return [];
 
-  const BATCH_SIZE = 3;
-  const MAX_TOKENS = 700;
+  const BATCH_SIZE = 1;
+  const MAX_TOKENS = 1200;
   const rankMap = new Map();
 
   const systemPrompt = `
@@ -593,16 +601,27 @@ async function generateDetailedProfiles(selectedCandidates) {
 
   if (!selectedCandidates.length) return [];
 
-  const profiles = [];
-  const allSelectedNames = new Set();
+  
+const profiles = [];
+const selectedNameOwners = new Map();
 
-  for (const candidate of selectedCandidates) {
-    allSelectedNames.add(normalizeName(candidate.canonical_name));
+for (const candidate of selectedCandidates) {
+  const owner = normalizeName(candidate.canonical_name);
 
-    for (const alias of candidate.aliases) {
-      allSelectedNames.add(normalizeName(alias));
+  for (const name of [
+    candidate.canonical_name,
+    ...(candidate.aliases || [])
+  ]) {
+    const key = normalizeName(name);
+
+    if (!key) continue;
+
+    if (!selectedNameOwners.has(key)) {
+      selectedNameOwners.set(key, owner);
     }
   }
+}
+
 
   const systemPrompt = `
 You are an expert literary character analyst.
@@ -672,7 +691,7 @@ Return JSON only, no markdown.
     const result = await requestJson(
       systemPrompt,
       `Create profiles for these selected characters:\n${JSON.stringify(context)}`,
-      3000
+      2500
     );
 
     if (!Array.isArray(result.characters)) {
@@ -730,8 +749,8 @@ Return JSON only, no markdown.
           const target = normalizeName(item?.target_name);
           const chunkId = Number(item?.evidence_chunk_id);
 
-          return allSelectedNames.has(target) &&
-            allowedChunkIds.has(chunkId);
+          return selectedNameOwners.has(target) &&
+                allowedChunkIds.has(chunkId);
         })
         .map(item => ({
           target_name: cleanText(item.target_name, 180),
@@ -743,16 +762,24 @@ Return JSON only, no markdown.
           confidence: safeConfidence(item.confidence)
         }))
         .filter(item => item.target_name && item.relationship_type);
+      
+const validatedAliases = uniqueStrings([
+  ...candidate.aliases,
+  ...(Array.isArray(raw.aliases) ? raw.aliases : [])
+]).filter(alias => {
+  const key = normalizeName(alias);
+  const owner = selectedNameOwners.get(key);
 
-      profiles.push({
-        canonical_name: candidate.canonical_name,
+  return (
+    key !== normalizeName(candidate.canonical_name) &&
+    (!owner || owner === normalizeName(candidate.canonical_name))
+  );
+});
 
-        aliases: uniqueStrings([
-          ...candidate.aliases,
-          ...(Array.isArray(raw.aliases) ? raw.aliases : [])
-        ]).filter(alias =>
-          normalizeName(alias) !== normalizeName(candidate.canonical_name)
-        ),
+profiles.push({
+  canonical_name: candidate.canonical_name,
+  aliases: validatedAliases,
+
 
         role: cleanText(raw.role || candidate.role_hint, 80) || 'other',
         summary: cleanText(raw.summary, 1200),
