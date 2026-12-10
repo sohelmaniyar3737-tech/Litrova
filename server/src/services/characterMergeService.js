@@ -437,3 +437,299 @@ else created += 1;
     client.release();
   }
 }
+
+
+
+export async function saveRecoveredRelationships(bookId, relationships) {
+  if (!Array.isArray(relationships)) {
+    throw new Error('Recovered relationships must be an array.');
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const bookCheck = await client.query(
+      `SELECT id
+         FROM books
+        WHERE id = $1 AND status = 'ready'
+        FOR UPDATE`,
+      [bookId]
+    );
+
+    if (!bookCheck.rowCount) {
+      throw new Error('Book not found or not ready.');
+    }
+
+    let relationshipsSaved = 0;
+    let relationshipsSkipped = 0;
+    let evidenceSaved = 0;
+    let evidenceSkipped = 0;
+
+    for (const relationship of relationships) {
+      if (!relationship || typeof relationship !== 'object') {
+        relationshipsSkipped++;
+        continue;
+      }
+
+      const sourceId = relationship.source_character_id;
+      const targetId = relationship.target_character_id;
+
+      const relationshipType = cleanText(
+        relationship.relationship_type,
+        100
+      );
+
+      if (
+        !sourceId ||
+        !targetId ||
+        sourceId === targetId ||
+        !relationshipType
+      ) {
+        relationshipsSkipped++;
+        continue;
+      }
+
+      // Collect all evidence items.
+      const evidenceItems = Array.isArray(relationship.evidence)
+        ? [...relationship.evidence]
+        : [];
+
+      // Backward compatibility with the single-evidence format.
+      const legacyChunkId = Number(relationship.evidence_chunk_id);
+      const legacyEvidenceText = cleanText(
+        relationship.evidence_text,
+        2000
+      );
+
+      if (legacyEvidenceText) {
+        const alreadyIncluded = evidenceItems.some(
+          (item) =>
+            item &&
+            typeof item === 'object' &&
+            Number(item.chunk_id ?? item.evidence_chunk_id) === legacyChunkId &&
+            cleanText(item.evidence_text, 2000) === legacyEvidenceText
+        );
+
+        if (
+          Number.isSafeInteger(legacyChunkId) &&
+          !alreadyIncluded
+        ) {
+          evidenceItems.push({
+            chunk_id: legacyChunkId,
+            evidence_text: legacyEvidenceText,
+            page_start: relationship.page_start,
+            page_end: relationship.page_end,
+            confidence: relationship.confidence
+          });
+        } else if (!Number.isSafeInteger(legacyChunkId)) {
+          evidenceSkipped++;
+        }
+      }
+
+      // Validate and normalize evidence items.
+      const candidates = [];
+
+      for (const item of evidenceItems) {
+        if (!item || typeof item !== 'object') {
+          evidenceSkipped++;
+          continue;
+        }
+
+        const evidenceChunkId = Number(
+          item.chunk_id ?? item.evidence_chunk_id
+        );
+
+        const evidenceText = cleanText(item.evidence_text, 2000);
+
+        if (
+          !Number.isSafeInteger(evidenceChunkId) ||
+          !evidenceText
+        ) {
+          evidenceSkipped++;
+          continue;
+        }
+
+        candidates.push({
+          chunkId: evidenceChunkId,
+          evidenceText,
+          pageStart: validPage(item.page_start),
+          pageEnd: validPage(item.page_end),
+          confidence: validConfidence(item.confidence)
+        });
+      }
+
+      if (!candidates.length) {
+        relationshipsSkipped++;
+        continue;
+      }
+
+      // Verify both characters belong to this book.
+      const characterValidation = await client.query(
+        `SELECT 1
+           FROM characters s
+           JOIN characters t
+             ON t.id = $2
+            AND t.book_id = s.book_id
+          WHERE s.id = $1
+            AND s.book_id = $3
+            AND s.id <> t.id`,
+        [sourceId, targetId, bookId]
+      );
+
+      if (!characterValidation.rowCount) {
+        relationshipsSkipped++;
+        evidenceSkipped += candidates.length;
+        continue;
+      }
+
+      // Verify all evidence chunks belong to this book.
+      const candidateChunkIds = [
+        ...new Set(candidates.map((item) => item.chunkId))
+      ];
+
+      const chunkValidation = await client.query(
+        `SELECT id
+           FROM chunks
+          WHERE book_id = $1
+            AND id = ANY($2::bigint[])`,
+        [bookId, candidateChunkIds]
+      );
+
+      const validChunkIds = new Set(
+        chunkValidation.rows.map((row) => Number(row.id))
+      );
+
+      const validEvidenceItems = candidates.filter((item) => {
+        if (!validChunkIds.has(item.chunkId)) {
+          evidenceSkipped++;
+          return false;
+        }
+
+        return true;
+      });
+
+      // Never save a relationship without supporting evidence.
+      if (!validEvidenceItems.length) {
+        relationshipsSkipped++;
+        continue;
+      }
+
+      // Prefer the original primary chunk if valid.
+      // Otherwise use the first valid evidence chunk.
+      const requestedPrimaryChunk = Number(
+        relationship.evidence_chunk_id
+      );
+
+      const primaryChunkId = validEvidenceItems.some(
+        (item) => item.chunkId === requestedPrimaryChunk
+      )
+        ? requestedPrimaryChunk
+        : validEvidenceItems[0].chunkId;
+
+      // Upsert relationship without deleting existing evidence.
+      const relationshipResult = await client.query(
+        `INSERT INTO character_relationships (
+           book_id,
+           source_character_id,
+           target_character_id,
+           relationship_type,
+           description,
+           evidence_chunk_id,
+           page_start,
+           page_end,
+           confidence
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (
+           source_character_id,
+           target_character_id,
+           relationship_type
+         )
+         DO UPDATE SET
+           description = COALESCE(
+             NULLIF(EXCLUDED.description, ''),
+             character_relationships.description
+           ),
+           evidence_chunk_id = COALESCE(
+             EXCLUDED.evidence_chunk_id,
+             character_relationships.evidence_chunk_id
+           ),
+           page_start = COALESCE(
+             EXCLUDED.page_start,
+             character_relationships.page_start
+           ),
+           page_end = COALESCE(
+             EXCLUDED.page_end,
+             character_relationships.page_end
+           ),
+           confidence = COALESCE(
+             EXCLUDED.confidence,
+             character_relationships.confidence
+           )
+         RETURNING id`,
+        [
+          bookId,
+          sourceId,
+          targetId,
+          relationshipType,
+          cleanText(relationship.description),
+          primaryChunkId,
+          validPage(relationship.page_start),
+          validPage(relationship.page_end),
+          validConfidence(relationship.confidence)
+        ]
+      );
+
+      const relationshipId = relationshipResult.rows[0].id;
+      relationshipsSaved++;
+
+      // Insert every valid evidence passage.
+      for (const item of validEvidenceItems) {
+        const evidenceResult = await client.query(
+          `INSERT INTO character_relationship_evidence (
+             relationship_id,
+             evidence_chunk_id,
+             page_start,
+             page_end,
+             evidence_text,
+             evidence_source,
+             confidence
+           )
+           VALUES ($1, $2, $3, $4, $5, 'recovered', $6)
+           ON CONFLICT DO NOTHING
+           RETURNING id`,
+          [
+            relationshipId,
+            item.chunkId,
+            item.pageStart,
+            item.pageEnd,
+            item.evidenceText,
+            item.confidence
+          ]
+        );
+
+        if (evidenceResult.rowCount) {
+          evidenceSaved++;
+        }
+      }
+    }
+
+    await client.query('COMMIT');
+
+    return {
+      bookId,
+      relationshipsSaved,
+      relationshipsSkipped,
+      evidenceSaved,
+      evidenceSkipped
+    };
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

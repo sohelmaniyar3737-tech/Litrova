@@ -5,11 +5,6 @@ import { Link } from 'react-router-dom';
 import { gsap } from 'gsap';
 import './PillNav.css';
 
-<img
-  src="/litrova-logo.jpeg"
-  alt="Litrova"
-  className="pill-logo-image"
-/>
 
 const PillNav = ({
   logo,

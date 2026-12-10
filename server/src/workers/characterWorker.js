@@ -1,7 +1,15 @@
 
 import { pool } from '../config/db.js';
 import { extractCharactersFromBook } from '../services/characterExtractionService.js';
-import { saveExtractedCharacters } from '../services/characterMergeService.js';
+import {
+  saveExtractedCharacters,
+  saveRecoveredRelationships
+} from '../services/characterMergeService.js';
+
+import {
+  recoverRelationshipsForBook
+} from '../services/relationshipRecoveryService.js';
+
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_ATTEMPTS = 3;
@@ -211,6 +219,24 @@ async function processNextJob() {
         job.book_id,
         extracted.characters
       );
+
+      // Stage 2: Recover character relationships.
+try {
+  const recovery = await recoverRelationshipsForBook(job.book_id);
+
+  console.log('[Character Worker] Relationship recovery summary:', {
+    bookId: recovery.bookId,
+    charactersConsidered: recovery.charactersConsidered,
+    evidenceRecordsConsidered: recovery.evidenceRecordsConsidered,
+    evidenceChunksConsidered: recovery.evidenceChunksConsidered,
+    relationshipsFound: recovery.relationships.length
+  });
+} catch (relationshipError) {
+  console.error(
+    '[Character Worker] Relationship recovery failed:',
+    relationshipError.message
+  );
+}
 
       await markJobCompleted(job.id, extracted);
 

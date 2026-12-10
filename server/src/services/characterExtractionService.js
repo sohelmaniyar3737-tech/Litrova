@@ -114,21 +114,37 @@ function scheduleGroqRequest(task) {
   return scheduled;
 }
 
+
+function isGroqRequestTooLargeError(error) {
+  const message = String(
+    error?.message ||
+    error?.error?.error?.message ||
+    ''
+  );
+
+  const status = error?.status || error?.response?.status;
+
+  return (
+    status === 413 &&
+    /request too large|input tokens per minute|ITPM/i.test(message)
+  );
+}
+
 function isGroqRateLimitError(error) {
+  if (isGroqRequestTooLargeError(error)) {
+    return false;
+  }
+
   const message = String(error?.message || '');
   const status = error?.status || error?.response?.status;
 
   return (
     status === 429 ||
-    (
-      status === 413 &&
-      /rate_limit_exceeded|tokens per minute|TPM/i.test(message)
-    ) ||
     /rate_limit_exceeded|tokens per minute|TPM/i.test(message)
   );
 }
 
-async function requestJson(systemPrompt, userPrompt, maxTokens) {
+export async function requestJson(systemPrompt, userPrompt, maxTokens) {
   const groq = getGroq();
 
   for (let attempt = 0; attempt <= GROQ_MAX_RETRIES; attempt++) {
@@ -167,9 +183,30 @@ async function requestJson(systemPrompt, userPrompt, maxTokens) {
         );
       }
     } catch (error) {
-      if (!isGroqRateLimitError(error) || attempt === GROQ_MAX_RETRIES) {
-        throw error;
-      }
+
+console.error('[Groq Error Details]', {
+  message: error.message,
+  status: error.status,
+  code: error.code,
+  error: error.error,
+  retryAfter: error.headers?.get?.('retry-after'),
+  requestLimit: error.headers?.get?.('x-ratelimit-limit-requests'),
+  remainingRequests: error.headers?.get?.('x-ratelimit-remaining-requests'),
+  resetRequests: error.headers?.get?.('x-ratelimit-reset-requests'),
+  tokenLimit: error.headers?.get?.('x-ratelimit-limit-tokens'),
+  remainingTokens: error.headers?.get?.('x-ratelimit-remaining-tokens'),
+  resetTokens: error.headers?.get?.('x-ratelimit-reset-tokens')
+});
+
+      if (isGroqRequestTooLargeError(error)) {
+  throw new Error(
+    'Groq input token budget exceeded. Reduce request context or batch size.'
+  );
+}
+
+if (!isGroqRateLimitError(error) || attempt === GROQ_MAX_RETRIES) {
+  throw error;
+}
 
       const retryAfterHeader = error.headers?.get?.('retry-after');
       const retryAfterMs = Number(retryAfterHeader) * 1000;

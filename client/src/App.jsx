@@ -1890,7 +1890,389 @@ function ShieldCheckIcon(){return <CheckCircle2 size={13}/>;}
 
 
 
-function CharacterPage({ book }) { return <div className="page-stack"><PageIntro eyebrow="CHARACTER STUDIO" title={<>Step inside<br/><em>the story.</em></>} description={`Explore the people and perspectives within ${book.title}.`}/><div className="feature-banner"><span className="banner-icon"><Users size={24}/></span><div><span className="eyebrow">CHARACTER INTELLIGENCE</span><h2>Meet the minds behind the pages.</h2><p>Character detection, profiles, relationships and book-faithful point-of-view conversations are planned for this studio.</p></div></div><div className="feature-grid three"><Feature n="01" icon={Users} title="Character directory" text="Discover characters and their roles, traits and relationships."/><Feature n="02" icon={MessageCircle} title="Point-of-view chat" text="Ask a character questions while respecting what they know in the story."/><Feature n="03" icon={Clock3} title="Story timeline" text="Explore character development and key events across chapters."/></div><div className="notice-line"><AlertCircle size={16}/> Character detection and POV chat are not connected in this starter build yet.</div></div>; }
+
+function CharacterPage({ book }) {
+  const [characters, setCharacters] = useState([]);
+  const [relationships, setRelationships] = useState([]);
+  const [extraction, setExtraction] = useState(null);
+  const [selectedCharacter, setSelectedCharacter] = useState(null);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCharacters() {
+      setLoading(true);
+      setError('');
+
+      try {
+        const data = await api(`/books/${book.id}/characters`);
+
+        if (cancelled) return;
+
+        setCharacters(data.characters || []);
+        setRelationships(data.relationships || []);
+        setExtraction(data.extraction || null);
+
+        setSelectedCharacter(current => {
+          if (!current) return null;
+          return (data.characters || []).find(
+            character => character.id === current.id
+          ) || null;
+        });
+      } catch (err) {
+        if (!cancelled) setError(err.message || 'Could not load characters.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    loadCharacters();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [book.id]);
+
+  const filteredCharacters = characters.filter(character => {
+    const query = search.trim().toLowerCase();
+
+    if (!query) return true;
+
+    return [
+      character.canonical_name,
+      character.role,
+      character.summary,
+      ...(character.aliases || [])
+    ].some(value => String(value || '').toLowerCase().includes(query));
+  });
+
+  const selectedRelationships = selectedCharacter
+    ? relationships.filter(relationship =>
+        relationship.source_character_id === selectedCharacter.id ||
+        relationship.target_character_id === selectedCharacter.id
+      )
+    : [];
+
+  const getInitials = name =>
+    (name || '?')
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(part => part[0])
+      .join('')
+      .toUpperCase();
+
+
+
+const formatCharacterValue = value => {
+  if (value == null || value === '') return '';
+
+  if (typeof value === 'string' || typeof value === 'number') {
+    return String(value);
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(formatCharacterValue).filter(Boolean).join('\n');
+  }
+
+  if (typeof value === 'object') {
+    return Object.entries(value)
+      .map(([key, item]) => {
+        const formatted = formatCharacterValue(item);
+        return formatted ? `${key}: ${formatted}` : '';
+      })
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  return String(value);
+};
+
+
+  return (
+    <div className="character-studio page-stack">
+      <PageIntro
+        eyebrow="CHARACTER STUDIO"
+        title={<>Step inside<br /><em>the story.</em></>}
+        description={`Explore the people and perspectives within ${book.title}.`}
+      />
+
+      <div className="character-stats">
+        <div>
+          <Users size={17} />
+          <span><b>{characters.length}</b> Characters</span>
+        </div>
+        <div>
+          <MessageCircle size={17} />
+          <span><b>{relationships.length}</b> Relationships</span>
+        </div>
+        <div>
+          <BookOpen size={17} />
+          <span>
+            <b>{extraction?.status || 'Unknown'}</b> Extraction
+          </span>
+        </div>
+      </div>
+
+      {error && (
+        <div className="notice-line">
+          <AlertCircle size={16} />
+          {error}
+          <button className="text-action" onClick={() => {
+            setError('');
+            setLoading(true);
+            api(`/books/${book.id}/characters`)
+              .then(data => {
+                setCharacters(data.characters || []);
+                setRelationships(data.relationships || []);
+                setExtraction(data.extraction || null);
+              })
+              .catch(err => setError(err.message))
+              .finally(() => setLoading(false));
+          }}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="loading-state">
+          <LoaderCircle className="spin" size={20} />
+          Discovering the people in your book...
+        </div>
+      ) : characters.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-icon"><Users size={23} /></div>
+          <h3>No characters found yet.</h3>
+          <p>
+            Character profiles will appear here once character extraction
+            has completed for this book.
+          </p>
+          {extraction?.status && (
+            <span className="eyebrow">
+              EXTRACTION STATUS · {extraction.status}
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="character-workspace">
+          <section className="character-directory">
+            <div className="character-directory-head">
+              <div>
+                <span className="eyebrow">THE CAST</span>
+                <h2>Characters</h2>
+              </div>
+              <span className="character-count">{characters.length}</span>
+            </div>
+
+            <label className="character-search">
+              <Search size={16} />
+              <input
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                placeholder="Find a character..."
+              />
+            </label>
+
+            
+<div className="character-grid">
+  {filteredCharacters.map((character, index) => (
+    <BorderGlow
+      key={character.id}
+      className="character-card-glow"
+      backgroundColor="#292e26"
+      borderRadius={12}
+      glowRadius={16}
+      glowIntensity={0.32}
+      glowColor="84 18 52"
+      colors={["#69765d", "#b8ad8d", "#d8dfce"]}
+    >
+      <motion.button
+        type="button"
+        className="character-card"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: index * 0.05 }}
+        onClick={() => {
+  console.log("CHARACTER CLICKED:", character.canonical_name);
+  setSelectedCharacter(character);
+}}
+      >
+        <span className={`character-card-avatar avatar-tone-${index % 4}`}>
+          {getInitials(character.canonical_name)}
+        </span>
+
+        <span className="character-card-name">
+          {character.canonical_name}
+        </span>
+
+        <span className="character-card-role">
+          {character.role || 'Character'}
+        </span>
+
+        <span className="character-card-action">
+          Explore profile <ArrowUpRight size={14} />
+        </span>
+      </motion.button>
+    </BorderGlow>
+  ))}
+
+  {filteredCharacters.length === 0 && (
+    <p className="character-no-results">
+      No characters match your search.
+    </p>
+  )}
+</div>
+
+          </section>
+
+          
+{selectedCharacter && createPortal(
+  <div
+    className="character-modal-backdrop"
+    onMouseDown={event => {
+      if (event.target === event.currentTarget) {
+        setSelectedCharacter(null);
+      }
+    }}
+  >
+    <motion.section
+      className="character-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="character-modal-title"
+      initial={{ opacity: 0, scale: 0.96, y: 15 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ duration: 0.22 }}
+    >
+      <div className="character-detail-head">
+        <div className="character-profile-avatar">
+          {getInitials(selectedCharacter.canonical_name)}
+        </div>
+
+        <div className="character-profile-title">
+          <span className="eyebrow">CHARACTER PROFILE</span>
+          <h2 id="character-modal-title">
+            {selectedCharacter.canonical_name}
+          </h2>
+          <span>{selectedCharacter.role || 'Character'}</span>
+        </div>
+
+        <button
+          className="icon-btn character-clear"
+          onClick={() => setSelectedCharacter(null)}
+          aria-label="Close character profile"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      {selectedCharacter.summary && (
+        <div className="character-section">
+          <span className="eyebrow">THEIR STORY</span>
+          <p>{formatCharacterValue(selectedCharacter.summary)}</p>
+        </div>
+      )}
+
+      {[
+        ['Personality', selectedCharacter.personality],
+        ['Motivations', selectedCharacter.motivations],
+        ['Beliefs', selectedCharacter.beliefs],
+        ['Character arc', selectedCharacter.character_arc]
+      ].filter(([, value]) => value).map(([heading, value]) => (
+        <div className="character-section" key={heading}>
+          <span className="eyebrow">{heading}</span>
+          <p>{formatCharacterValue(value)}</p>
+        </div>
+      ))}
+
+      {Array.isArray(selectedCharacter.aliases) &&
+        selectedCharacter.aliases.length > 0 && (
+          <div className="character-section">
+            <span className="eyebrow">ALSO KNOWN AS</span>
+            <div className="character-tags">
+              {selectedCharacter.aliases.map((alias, index) => (
+                <span key={`${alias}-${index}`}>{alias}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+      <div className="character-section">
+        <span className="eyebrow">STORY PRESENCE</span>
+        <p>
+          First appearance · Page {selectedCharacter.first_page || '—'}
+          {' — '}
+          Last appearance · Page {selectedCharacter.last_page || '—'}
+        </p>
+      </div>
+
+      <div className="character-section">
+        <span className="eyebrow">
+          RELATIONSHIPS · {selectedRelationships.length}
+        </span>
+
+        {selectedRelationships.length > 0 ? (
+          <div className="character-relationships">
+            {selectedRelationships.map(relationship => (
+              <article key={relationship.id}>
+                <div>
+                  <b>
+                    {relationship.source_character_id === selectedCharacter.id
+                      ? relationship.target_name
+                      : relationship.source_name}
+                  </b>
+                  <span>{relationship.relationship_type}</span>
+                </div>
+
+                {relationship.description && (
+                  <p>{formatCharacterValue(relationship.description)}</p>
+                )}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p>No recorded relationships for this character yet.</p>
+        )}
+      </div>
+
+      <div className="character-section">
+        <span className="eyebrow">
+          BOOK EVIDENCE · {(selectedCharacter.evidence || []).length}
+        </span>
+
+        {(selectedCharacter.evidence || []).length > 0 ? (
+          <div className="character-evidence-list">
+            {selectedCharacter.evidence.map(item => (
+              <article key={item.id}>
+                <small>
+                  PAGE {item.page_start || '?'}
+                  {item.page_end && item.page_end !== item.page_start
+                    ? `–${item.page_end}`
+                    : ''}
+                </small>
+                <p>{formatCharacterValue(item.evidence_text)}</p>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p>No supporting passages are available yet.</p>
+        )}
+      </div>
+    </motion.section>
+  </div>,
+  document.body
+)}
+
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 
 
