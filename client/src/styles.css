@@ -1442,8 +1442,12 @@ button:disabled,
 .character-directory {
   width: 100%;
   min-width: 0;
-  padding: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
+
 .character-directory-head {
   display: flex;
   align-items: center;
@@ -1472,16 +1476,23 @@ button:disabled,
 }
 
 .character-search {
-  height: 40px;
+  width: 100%;
+  min-height: 42px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 0 11px;
-  margin-bottom: 12px;
+  gap: 10px;
+  padding: 0 14px;
+  margin: 22px 0 20px;
+
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--cream);
+  border-radius: 9px;
+  background: var(--paper);
   color: var(--muted);
+}
+
+.character-search:focus-within {
+  border-color: var(--olive);
+  box-shadow: 0 0 0 3px rgba(105, 118, 93, .10);
 }
 
 .character-search input {
@@ -1757,102 +1768,62 @@ button:disabled,
 }
 
 
-/* Character Studio - Vertical Character Cards */
 
-@media (max-width: 1100px) {
-  .character-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+/* Character Studio - Library Style Vertical Cards */
+
+.character-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
 }
 
-@media (max-width: 700px) {
-  .character-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-}
 .character-card-glow {
   display: block;
+  width: 100%;
   min-width: 0;
   height: 100%;
 }
 
 .character-card {
   width: 100%;
-  min-height: 215px;
+  min-height: 0;
   height: 100%;
-  padding: 22px 13px;
+  padding: 13px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 11px;
-  border: 0;
-  border-radius: 12px;
-  background: #292e26;
+  align-items: stretch;
+  gap: 10px;
+
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper);
   color: var(--ink);
-  text-align: center;
-  cursor: pointer;
-  transition: transform .25s ease, background .25s ease;
+  text-align: left;
 }
 
 .character-card:hover {
-  transform: translateY(-4px);
-  background: #30372c;
+  border-color: var(--olive);
+  transform: translateY(-3px);
 }
 
-.character-card-avatar {
-  width: 69px;
-  height: 69px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: #dce4d2;
-  color: #4f5d45;
-  font-family: 'Fraunces', serif;
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.character-card-name {
-  font-family: 'Fraunces', serif;
-  font-size: 17px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.character-card-role {
-  color: #aaa99e;
-  font-size: 10px;
-  text-transform: capitalize;
-}
-
-.character-card-action {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 5px;
-  color: #b8c6a8;
-  font-size: 10px;
+[data-theme="dark"] .character-card {
+  background: #292e26;
+  border-color: #42473b;
 }
 
 @media (max-width: 1100px) {
   .character-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 700px) {
-  .character-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .character-card {
-    min-height: 185px;
   }
 }
+
+@media (max-width: 600px) {
+  .character-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 
 
 /* Character Profile Modal */
@@ -1924,4 +1895,163 @@ button:disabled,
   max-height: 85vh;
   overflow-y: auto;
   padding: 32px;
+}
+
+
+/* Character Studio Cards — Visual Fix */
+
+.character-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 190px;
+  padding: 20px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.character-card-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  font-family: 'Fraunces', serif;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1;
+  background: #dce4d2;
+  color: #4f5d45;
+}
+
+.character-card-avatar.avatar-tone-0 {
+  background: #dce4d2;
+  color: #4f5d45;
+}
+
+.character-card-avatar.avatar-tone-1 {
+  background: #e9dfcf;
+  color: #806344;
+}
+
+.character-card-avatar.avatar-tone-2 {
+  background: #dedfe5;
+  color: #5e6173;
+}
+
+.character-card-avatar.avatar-tone-3 {
+  background: #eadbd7;
+  color: #895e50;
+}
+
+.character-card-name {
+  display: block;
+  width: 100%;
+  color: var(--ink);
+  font-family: 'Fraunces', serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.character-card-role {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.character-card-action {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 8px;
+  color: var(--olive);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.character-card:hover .character-card-action {
+  gap: 8px;
+}
+
+.character-card-action svg {
+  transition: transform 0.2s ease;
+}
+
+.character-card:hover .character-card-action svg {
+  transform: translate(2px, -2px);
+}
+
+
+/* Character Studio — Remove Outer Directory Panel */
+
+.character-workspace {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.character-directory {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+}
+
+/* Separate search field */
+.character-search {
+  margin: 20px 0 18px;
+  background: #20241e;
+  border: 1px solid #42473b;
+  border-radius: 9px;
+}
+
+/* Individual character cards remain separate */
+.character-grid {
+  gap: 18px;
+}
+
+.character-card-glow {
+  border-radius: 12px;
+}
+
+.character-card {
+  border: 1px solid #42473b;
+  border-radius: 12px;
+}
+
+
+/* Character Profile — Readability Improvement */
+
+/* Section headings */
+.character-modal .character-section h3 {
+  font-size: 15px;
+}
+
+/* Story and description text */
+.character-modal .character-section p {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* Personality traits, motivations and beliefs */
+.character-modal .character-section li,
+.character-modal .character-section span {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* Profile role */
+.character-modal .character-detail-head p {
+  font-size: 13px;
 }
