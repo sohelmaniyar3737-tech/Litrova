@@ -545,25 +545,257 @@ function Feature({ n, icon: Icon, title, text }) { return <BorderGlow className=
 
 
 
+function LitoComp({ mood = "idle" }) {
+  const [isBlink, setIsBlink] = useState(false);
+
+  const messages = {
+    idle: "Ready for another story?",
+    curious: "Ooh, what are we exploring?",
+    shy: "Your secret is safe with me!",
+    thinking: "Just a little moment...",
+    error: "Oops! Let's try again."
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    const timers = new Set();
+
+    const schedule = (callback, delay) => {
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        if (!cancelled) callback();
+      }, delay);
+
+      timers.add(timer);
+    };
+
+    const blinkOnce = () => {
+      setIsBlink(true);
+
+      schedule(() => {
+        setIsBlink(false);
+      }, 140);
+    };
+
+    const scheduleNextBlink = () => {
+      const delay = mood === "error"
+        ? 9000 + Math.random() * 5000
+        : 3500 + Math.random() * 4500;
+
+      schedule(() => {
+        if (Math.random() < 0.25) {
+          // Occasional double blink
+          blinkOnce();
+
+          schedule(() => {
+            blinkOnce();
+          }, 260);
+        } else {
+          blinkOnce();
+        }
+
+        scheduleNextBlink();
+      }, delay);
+    };
+
+    scheduleNextBlink();
+
+    return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
+      timers.clear();
+    };
+  }, [mood]);
+
+  return (
+    <div className={`lito-stage lito-${mood}`}>
+      <div className="lito-message">
+        {messages[mood] || messages.idle}
+      </div>
+
+      <img
+        src={isBlink ? "/lito-blink.png" : "/lito-mascot.png"}
+        className="lito-image"
+        alt="Lito - Litrova mascot"
+        draggable="false"
+      />
+    </div>
+  );
+}
+
+
+
+
+
 
 
 function Auth({ onSuccess }) {
+  const [mode, setMode] = useState('login');
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    password: ''
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [litoMood, setLitoMood] = useState('idle');
 
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setLitoMood('thinking');
 
+    try {
+      const data = await api(`/auth/${mode}`, {
+        method: 'POST',
+        body: JSON.stringify(form)
+      });
 
-  const [mode, setMode] = useState('login'); const [form, setForm] = useState({ name: '', email: '', password: '' }); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+      setLitoMood('shy');
+      onSuccess(data);
+    } catch (err) {
+      setError(err.message);
+      setLitoMood('error');
+    } finally {
+      setBusy(false);
+    }
+  }
 
+  function updateField(field, value) {
+    setForm(current => ({ ...current, [field]: value }));
+    if (error) {
+      setError('');
+      setLitoMood('curious');
+    }
+  }
 
+  return (
+    <main className="auth-screen">
+      <section className="auth-art">
+        <Brand />
+        <div>
+          <span className="eyebrow">A SPACE FOR CURIOSITY</span>
+          <h1>Every page has<br />more to <em>say.</em></h1>
+          <p>Meet your books again, this time through conversation.</p>
+        </div>
+        <span className="auth-art-foot">
+          LITROVA · WHERE BOOKS COME ALIVE
+        </span>
+      </section>
 
-  async function submit(e) { e.preventDefault(); setBusy(true); setError(''); try { const data = await api(`/auth/${mode}`, { method: 'POST', body: JSON.stringify(form) }); onSuccess(data); } catch (err) { setError(err.message); } finally { setBusy(false); } }
+      <section className="auth-main">
+        <Link to="/" className="quiet-link">← Back to home</Link>
 
+        <div className="auth-card">
+          <LitoComp mood={litoMood} />
 
+          <span className="eyebrow">
+            {mode === 'login' ? 'WELCOME BACK' : 'BEGIN YOUR STORY'}
+          </span>
 
-  return <main className="auth-screen"><section className="auth-art"><Brand/><div><span className="eyebrow">A SPACE FOR CURIOSITY</span><h1>Every page has<br/>more to <em>say.</em></h1><p>Meet your books again, this time through conversation.</p></div><span className="auth-art-foot">LITROVA · WHERE BOOKS COME ALIVE</span></section><section className="auth-main"><Link to="/" className="quiet-link">← Back to home</Link><div className="auth-card"><span className="eyebrow">{mode === 'login' ? 'WELCOME BACK' : 'BEGIN YOUR STORY'}</span><h2>{mode === 'login' ? 'Return to your library.' : 'Create your account.'}</h2><p>{mode === 'login' ? 'Your next conversation is waiting.' : 'A thoughtful reading space, made yours.'}</p><form onSubmit={submit}>{mode === 'signup' && <label>Your name<input required minLength="2" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Your name"/></label>}<label>Email address<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="you@example.com" autoComplete="username"/></label><label>Password<input required minLength="8" type="password" value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder="At least 8 characters" autoComplete={mode === 'login' ? 'current-password' : 'new-password'}/></label>{error && <div className="form-error"><AlertCircle size={15}/>{error}</div>}<button className="button-solid full" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'} <ArrowUpRight size={16}/></button></form><p className="auth-switch">{mode === 'login' ? 'New to Litrova?' : 'Already have an account?'} <button onClick={()=>{setMode(mode==='login'?'signup':'login');setError('')}}>{mode === 'login' ? 'Create an account' : 'Sign in'}</button></p><div className="privacy-note"><CheckCircle2 size={15}/> Your library is private to your account.</div></div></section></main>;
+          <h2>
+            {mode === 'login'
+              ? 'Return to your library.'
+              : 'Create your account.'}
+          </h2>
 
+          <p>
+            {mode === 'login'
+              ? 'Your next conversation is waiting.'
+              : 'A thoughtful reading space, made yours.'}
+          </p>
 
+          <form onSubmit={submit}>
+            {mode === 'signup' && (
+              <label>
+                Your name
+                <input
+                  required
+                  minLength="2"
+                  value={form.name}
+                  onFocus={() => setLitoMood('curious')}
+                  onChange={e => updateField('name', e.target.value)}
+                  placeholder="Your name"
+                />
+              </label>
+            )}
 
+            <label>
+              Email address
+              <input
+                required
+                type="email"
+                value={form.email}
+                onFocus={() => setLitoMood('curious')}
+                onChange={e => updateField('email', e.target.value)}
+                placeholder="you@example.com"
+                autoComplete="username"
+              />
+            </label>
+
+            <label>
+              Password
+              <input
+                required
+                minLength="8"
+                type="password"
+                value={form.password}
+                onFocus={() => setLitoMood('curious')}
+                onChange={e => updateField('password', e.target.value)}
+                placeholder="At least 8 characters"
+                autoComplete={
+                  mode === 'login'
+                    ? 'current-password'
+                    : 'new-password'
+                }
+              />
+            </label>
+
+            {error && (
+              <div className="form-error">
+                <AlertCircle size={15} />
+                {error}
+              </div>
+            )}
+
+            <button className="button-solid full" disabled={busy}>
+              {busy
+                ? 'Please wait…'
+                : mode === 'login'
+                  ? 'Sign in'
+                  : 'Create account'}
+              <ArrowUpRight size={16} />
+            </button>
+          </form>
+
+          <p className="auth-switch">
+            {mode === 'login'
+              ? 'New to Litrova?'
+              : 'Already have an account?'}
+
+            <button
+              onClick={() => {
+                setMode(mode === 'login' ? 'signup' : 'login');
+                setError('');
+                setLitoMood('idle');
+              }}
+            >
+              {mode === 'login' ? 'Create an account' : 'Sign in'}
+            </button>
+          </p>
+
+          <div className="privacy-note">
+            <CheckCircle2 size={15} />
+            Your library is private to your account.
+          </div>
+        </div>
+      </section>
+    </main>
+  );
 }
+
+
 
 
 

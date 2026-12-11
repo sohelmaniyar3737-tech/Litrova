@@ -2055,3 +2055,106 @@ button:disabled,
 .character-modal .character-detail-head p {
   font-size: 13px;
 }
+
+
+/* Lito mascot - Auth screen */
+.auth-card .lito-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 auto 20px;
+}
+
+.auth-card .lito-image {
+  display: block;
+  width: 150px;
+  height: 150px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.auth-card .lito-message {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.5;
+}
+
+@media (max-width: 780px) {
+  .auth-card .lito-image {
+    width: 125px;
+    height: 125px;
+  }
+}
+
+
+/* =====================================
+   LITO — PHASE 1: LIVING IDLE
+===================================== */
+
+.lito-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.lito-image {
+  display: block;
+  width: 150px;
+  height: 150px;
+  object-fit: contain;
+  transform-origin: center bottom;
+  will-change: transform;
+  animation:
+    lito-float 4s ease-in-out infinite,
+    lito-breathe 3.2s ease-in-out infinite;
+}
+
+/* Gentle floating */
+@keyframes lito-float {
+  0%, 100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+
+  50% {
+    transform: translateY(-9px) rotate(1deg);
+  }
+}
+
+/* Subtle breathing */
+@keyframes lito-breathe {
+  0%, 100% {
+    filter: drop-shadow(0 5px 5px rgba(0,0,0,.08));
+  }
+
+  50% {
+    filter: drop-shadow(0 12px 9px rgba(0,0,0,.13));
+  }
+}
+
+/* Message gently appears */
+.lito-message {
+  animation: lito-message-float 3s ease-in-out infinite;
+}
+
+@keyframes lito-message-float {
+  0%, 100% {
+    opacity: .75;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .lito-image,
+  .lito-message {
+    animation: none !important;
+  }
+}
