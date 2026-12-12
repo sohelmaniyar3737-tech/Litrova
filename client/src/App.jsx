@@ -55,8 +55,7 @@ import LightRays from './components/LightRays';
 import LatticeLoader from './components/LatticeLoader';
 import Stepper, { Step } from './components/Stepper';
 import PillNav from './components/PillNav';
-
-
+import Mascot from './components/mascot/Mascot';
 
 
 
@@ -226,67 +225,153 @@ function App() {
 
 
 
-    <Routes>
+   
+<Routes>
 
+  <Route
+    path="/"
+    element={
+      <Landing
+        onStart={() => navigate(isAuth ? '/dashboard' : '/auth')}
+      />
+    }
+  />
 
+  <Route
+    path="/auth"
+    element={
+      isAuth
+        ? <Navigate to="/dashboard" replace />
+        : <Auth onSuccess={onAuth} />
+    }
+  />
 
-      <Route path="/" element={<Landing onStart={() => navigate(isAuth ? '/dashboard' : '/auth')} />} />
+  {/* Protected App Routes */}
+  <Route
+    element={
+      isAuth
+        ? (
+          <AppShell
+            user={user}
+            books={books}
+            loadingBooks={loadingBooks}
+            reloadBooks={loadBooks}
+            activeBook={activeBook}
+            setActiveBook={setActiveBook}
+            collapsed={collapsed}
+            setCollapsed={setCollapsed}
+            theme={theme}
+            setTheme={setTheme}
+            onLogout={logout}
+            notify={notify}
+          />
+        )
+        : <Navigate to="/auth" replace />
+    }
+  >
 
+    <Route
+      path="/dashboard"
+      element={<Dashboard user={user} books={books} loading={loadingBooks} />}
+    />
 
+    <Route
+      path="library"
+      element={
+        <LibraryPage
+          books={books}
+          loading={loadingBooks}
+          reload={loadBooks}
+          notify={notify}
+          setActiveBook={setActiveBook}
+        />
+      }
+    />
 
-      <Route path="/auth" element={isAuth ? <Navigate to="/dashboard" replace/> : <Auth onSuccess={onAuth}/>} />
+    <Route
+      path="reader/:bookId"
+      element={
+        <BookRoutePage
+          kind="reader"
+          books={books}
+          activeBook={activeBook}
+          setActiveBook={setActiveBook}
+          setBooks={setBooks}
+          notify={notify}
+        />
+      }
+    />
 
+    <Route
+      path="intelligence/:bookId"
+      element={
+        <BookRoutePage
+          kind="intelligence"
+          books={books}
+          activeBook={activeBook}
+          setActiveBook={setActiveBook}
+          notify={notify}
+        />
+      }
+    />
 
+    <Route
+      path="books/:bookId/characters"
+      element={
+        <BookRoutePage
+          kind="characters"
+          books={books}
+          activeBook={activeBook}
+          setActiveBook={setActiveBook}
+          notify={notify}
+        />
+      }
+    />
 
-      <Route element={isAuth ? <AppShell user={user} books={books} loadingBooks={loadingBooks} reloadBooks={loadBooks} activeBook={activeBook} setActiveBook={setActiveBook} collapsed={collapsed} setCollapsed={setCollapsed} theme={theme} setTheme={setTheme} onLogout={logout} notify={notify}/> : <Navigate to="/auth" replace/>}>
+    <Route
+      path="books/:bookId/voice"
+      element={
+        <BookRoutePage
+          kind="voice"
+          books={books}
+          activeBook={activeBook}
+          setActiveBook={setActiveBook}
+          notify={notify}
+        />
+      }
+    />
 
+    <Route
+      path="workspace"
+      element={<WorkspacePage books={books} />}
+    />
 
+    <Route
+      path="settings/*"
+      element={<SettingsPage user={user} theme={theme} setTheme={setTheme} />}
+    />
 
-        <Route path="/dashboard" element={<Dashboard user={user} books={books} loading={loadingBooks}/>} />
+    <Route
+      path="help"
+      element={
+        <PlaceholderPage
+          icon={MessageCircle}
+          title="Help & support"
+          description="Guides and support resources will live here."
+        />
+      }
+    />
 
+  </Route>
 
+  {/* Fallback Route */}
+  <Route
+    path="*"
+    element={<Navigate to={isAuth ? '/dashboard' : '/'} replace />}
+  />
 
-        <Route path="library" element={<LibraryPage books={books} loading={loadingBooks} reload={loadBooks} notify={notify} setActiveBook={setActiveBook}/>} />
+</Routes>
 
-
-
-        <Route path="reader/:bookId" element={<BookRoutePage kind="reader" books={books} activeBook={activeBook} setActiveBook={setActiveBook} setBooks={setBooks} notify={notify}/>} />
-
-
-
-        <Route path="intelligence/:bookId" element={<BookRoutePage kind="intelligence" books={books} activeBook={activeBook} setActiveBook={setActiveBook} notify={notify}/>} />
-
-
-
-        <Route path="books/:bookId/characters" element={<BookRoutePage kind="characters" books={books} activeBook={activeBook} setActiveBook={setActiveBook} notify={notify}/>} />
-
-
-
-        <Route path="books/:bookId/voice" element={<BookRoutePage kind="voice" books={books} activeBook={activeBook} setActiveBook={setActiveBook} notify={notify}/>} />
-
-
-
-        <Route path="workspace" element={<WorkspacePage books={books}/>} />
-
-
-
-        <Route path="settings/*" element={<SettingsPage user={user} theme={theme} setTheme={setTheme}/>} />
-
-
-
-        <Route path="help" element={<PlaceholderPage icon={MessageCircle} title="Help & support" description="Guides and support resources will live here."/>} />
-
-
-
-      </Route>
-
-
-
-      <Route path="*" element={<Navigate to={isAuth ? '/dashboard' : '/'} replace/>}/>
-
-
-
-    </Routes>
 
 
 
@@ -545,79 +630,47 @@ function Feature({ n, icon: Icon, title, text }) { return <BorderGlow className=
 
 
 
-function LitoComp({ mood = "idle" }) {
-  const [isBlink, setIsBlink] = useState(false);
 
+
+function LitoComp({ mood = "idle" }) {
   const messages = {
-    idle: "Ready for another story?",
-    curious: "Ooh, what are we exploring?",
+    idle: "Hey there! I'm Lito. Ready to explore a new story?",
+    wave: "Hey there! I'm Lito. Ready to explore a new story?",
+    curious: "Ooh, are you trying to login?",
     shy: "Your secret is safe with me!",
     thinking: "Just a little moment...",
-    error: "Oops! Let's try again."
+    error: "Oops! Let's try again.",
+    happy: "Yay! Welcome to Litrova!"
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    const timers = new Set();
-
-    const schedule = (callback, delay) => {
-      const timer = setTimeout(() => {
-        timers.delete(timer);
-        if (!cancelled) callback();
-      }, delay);
-
-      timers.add(timer);
-    };
-
-    const blinkOnce = () => {
-      setIsBlink(true);
-
-      schedule(() => {
-        setIsBlink(false);
-      }, 140);
-    };
-
-    const scheduleNextBlink = () => {
-      const delay = mood === "error"
-        ? 9000 + Math.random() * 5000
-        : 3500 + Math.random() * 4500;
-
-      schedule(() => {
-        if (Math.random() < 0.25) {
-          // Occasional double blink
-          blinkOnce();
-
-          schedule(() => {
-            blinkOnce();
-          }, 260);
-        } else {
-          blinkOnce();
-        }
-
-        scheduleNextBlink();
-      }, delay);
-    };
-
-    scheduleNextBlink();
-
-    return () => {
-      cancelled = true;
-      timers.forEach(clearTimeout);
-      timers.clear();
-    };
-  }, [mood]);
+  const moodMap = {
+    idle: "idle",
+    curious: "surprised",
+    shy: "shy",
+    thinking: "think",
+    error: "confused",
+    wave: "wave",
+    happy: "happy"
+  };
 
   return (
     <div className={`lito-stage lito-${mood}`}>
-      <div className="lito-message">
+      <motion.div
+        className="lito-message"
+        key={messages[mood]}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+      >
         {messages[mood] || messages.idle}
-      </div>
+      </motion.div>
 
-      <img
-        src={isBlink ? "/lito-blink.png" : "/lito-mascot.png"}
-        className="lito-image"
-        alt="Lito - Litrova mascot"
-        draggable="false"
+      <Mascot
+        mood={moodMap[mood] || "idle"}
+        size={180}
+        followPointer={true}
+        sleepAfter={0}
+        intro={false}
       />
     </div>
   );
@@ -638,7 +691,17 @@ function Auth({ onSuccess }) {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [litoMood, setLitoMood] = useState('idle');
+  const [litoMood, setLitoMood] = useState('wave');
+
+useEffect(() => {
+  if (litoMood !== 'wave') return;
+
+  const timer = window.setTimeout(() => {
+    setLitoMood('idle');
+  }, 2500);
+
+  return () => window.clearTimeout(timer);
+}, [litoMood]);
 
   async function submit(e) {
     e.preventDefault();
@@ -652,8 +715,13 @@ function Auth({ onSuccess }) {
         body: JSON.stringify(form)
       });
 
-      setLitoMood('shy');
-      onSuccess(data);
+      setLitoMood('happy');
+
+await new Promise(resolve => {
+  window.setTimeout(resolve, 900);
+});
+
+onSuccess(data);
     } catch (err) {
       setError(err.message);
       setLitoMood('error');
@@ -672,23 +740,12 @@ function Auth({ onSuccess }) {
 
   return (
     <main className="auth-screen">
-      <section className="auth-art">
-        <Brand />
-        <div>
-          <span className="eyebrow">A SPACE FOR CURIOSITY</span>
-          <h1>Every page has<br />more to <em>say.</em></h1>
-          <p>Meet your books again, this time through conversation.</p>
-        </div>
-        <span className="auth-art-foot">
-          LITROVA · WHERE BOOKS COME ALIVE
-        </span>
-      </section>
 
       <section className="auth-main">
         <Link to="/" className="quiet-link">← Back to home</Link>
 
         <div className="auth-card">
-          <LitoComp mood={litoMood} />
+          <LitoComp mood={litoMood}/>
 
           <span className="eyebrow">
             {mode === 'login' ? 'WELCOME BACK' : 'BEGIN YOUR STORY'}
