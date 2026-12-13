@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-export const MOOD_NAMES = ['idle', 'wave', 'happy', 'think', 'confused', 'shy', 'sleepy', 'surprised'];
+export const MOOD_NAMES = ['idle', 'wave', 'happy', 'think', 'confused', 'shy', 'sleepy', 'surprised', 'waking'];
 
 // Two colour sets. 'litrova' (default) is a deep forest green that sits on the dark app theme.
 // 'lito' is the brighter olive + gold look of the original character art.
@@ -111,6 +111,10 @@ const MOODS = {
     eye: 0.06, browY: -0.05, curve: 0.3, mouthOpen: 0.18, mouthW: 0.6, cheek: 0.5,
     lean: 0.2, follow: 0, sway: 0.05, slow: 0.45,
   },
+  waking: {
+  eye: 0.75, browY: 0.08, mouthOpen: 0.12, mouthW: 0.85, curve: 0.8, cheek: 0.65,
+   armR: 'up', armL: 'up', sway: 0.2, slow: 0.65, follow: 0.4,
+},
   surprised: {
     eye: 1.25, browY: 0.2, curve: 0, mouthOpen: 0.9, mouthW: 0.55, cheek: 0.25,
     armR: 'up', armL: 'up', follow: 0.6,
@@ -350,7 +354,7 @@ export function createMascot(container, options = {}) {
   const {
     mood: initialMood = 'idle',
     followPointer = true,
-    sleepAfter = 25000, // ms of no activity before dozing off (0 = never)
+    sleepAfter = 60000, // ms of no activity before dozing off (0 = never)
     intro = true, // wave hello on load
     onPoke = null, // called when the user clicks the mascot
     maxPixelRatio = 2,
@@ -687,6 +691,7 @@ export function createMascot(container, options = {}) {
   let effective = initialMood;
   let moodTime = 0;
   let jump = 0;
+  let wakeStretch = 0;
   let lastY = 0;
 
   const armCur = { rR: ARM_POSES.down.rz, zR: ARM_POSES.down.pz, rL: -ARM_POSES.down.rz, zL: ARM_POSES.down.pz };
@@ -700,12 +705,16 @@ export function createMascot(container, options = {}) {
   const ndc = new THREE.Vector2();
 
   function wake() {
-    lastActivity = performance.now();
-    if (asleep) {
-      asleep = false;
-      if (!tempMood && baseMood === 'idle') react('surprised', 700);
+  lastActivity = performance.now();
+
+  if (asleep) {
+    asleep = false;
+
+    if (!tempMood && baseMood === 'idle') {
+      react('waking', 1800);
     }
   }
+}
 
   function applyEffective() {
     const now = performance.now();
@@ -827,6 +836,18 @@ export function createMascot(container, options = {}) {
     // ease every numeric value toward its target
     for (const k of NUMERIC_KEYS) cur[k] = damp(cur[k], target[k], 9, dt);
 
+    // Wake-up stretch: extend, hold briefly, then relax
+  const isWaking = effective === 'waking';
+  const wakeProgress = isWaking
+    ? Math.min(moodTime / 1.8, 1)
+    : 0;
+
+  const stretchTarget = isWaking
+    ? Math.sin(wakeProgress * Math.PI) * 0.12
+    : 0;
+
+    wakeStretch = damp(wakeStretch, stretchTarget, 5, dt);
+
     // arms
     const pR = ARM_POSES[target.armR];
     const pL = ARM_POSES[target.armL];
@@ -861,8 +882,10 @@ export function createMascot(container, options = {}) {
     root.position.y = bob + hop + jumpY;
     const vy = (root.position.y - lastY) / Math.max(dt, 0.001);
     lastY = root.position.y;
-    const stretch = clamp(vy * 0.012, -0.08, 0.08);
-    rig.scale.set(1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.6);
+    const stretch = clamp(vy * 0.012, -0.08, 0.08) + wakeStretch;
+
+rig.scale.set( 1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.6);
+
 
     const shakeEnv = Math.exp(-moodTime * 1.6);
     const shakeAng = Math.sin(moodTime * 26) * 0.38 * shakeEnv * cur.shake * motion;

@@ -669,7 +669,7 @@ function LitoComp({ mood = "idle" }) {
         mood={moodMap[mood] || "idle"}
         size={180}
         followPointer={true}
-        sleepAfter={0}
+        sleepAfter={60000}
         intro={false}
       />
     </div>
