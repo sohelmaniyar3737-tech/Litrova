@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 
@@ -58,7 +58,7 @@ import PillNav from './components/PillNav';
 import Mascot from './components/mascot/Mascot';
 
 
-
+const LitoContext = createContext(null);
 
 
 const NAV = [
@@ -150,10 +150,6 @@ function App() {
 
 
   const isAuth = !!getToken() && !!user;
-
-
-
-
 
 
 
@@ -271,9 +267,22 @@ function App() {
   >
 
     <Route
-      path="/dashboard"
-      element={<Dashboard user={user} books={books} loading={loadingBooks} />}
+  path="/dashboard"
+  element={
+    <Dashboard
+      user={user}
+      books={books}
+      loading={loadingBooks}
+      onLitoMood={(mood) => {
+        setLitoMood(mood);
+
+        window.setTimeout(() => {
+          setLitoMood('idle');
+        }, 1800);
+      }}
     />
+  }
+/>
 
     <Route
       path="library"
@@ -883,8 +892,30 @@ function AppShell({ user, books, loadingBooks, reloadBooks, activeBook, setActiv
 
 
 
-  const [mobileOpen, setMobileOpen] = useState(false); const [searchOpen, setSearchOpen] = useState(false); const [search, setSearch] = useState(''); const [bookMenuId, setBookMenuId] = useState(null); const [bookMenuPosition, setBookMenuPosition] = useState({ top: 0, left: 0 }); const [pinnedBookIds, setPinnedBookIds] = useState(() => { try { return JSON.parse(localStorage.getItem('litrova_pinned_books') || '[]').map(String); } catch { return []; } }); const location = useLocation(); const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false); const [litoMood, setLitoMood] = useState('idle'); const litoRef = useRef(null); const [searchOpen, setSearchOpen] = useState(false); const [search, setSearch] = useState(''); const [bookMenuId, setBookMenuId] = useState(null); const [bookMenuPosition, setBookMenuPosition] = useState({ top: 0, left: 0 }); const [pinnedBookIds, setPinnedBookIds] = useState(() => { try { return JSON.parse(localStorage.getItem('litrova_pinned_books') || '[]').map(String); } catch { return []; } }); const location = useLocation(); const navigate = useNavigate();
 
+
+useEffect(() => {
+  let timer;
+
+  if (location.pathname !== '/dashboard') {
+    setLitoMood('idle');
+    return;
+  }
+
+  if (loadingBooks) {
+    setLitoMood('think');
+    return;
+  }
+
+  setLitoMood('wave');
+
+  timer = window.setTimeout(() => {
+    setLitoMood('idle');
+  }, 2500);
+
+  return () => window.clearTimeout(timer);
+}, [location.pathname, loadingBooks]);
 
 
  const isBookPath = /^\/(reader|intelligence|books)\//.test(location.pathname);
@@ -959,7 +990,18 @@ function AppShell({ user, books, loadingBooks, reloadBooks, activeBook, setActiv
 
 
 
-    <div className="app-main"><header className="topbar"><button className="icon-btn mobile-menu-btn" onClick={()=>setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumbs"><span>Litrova</span><ChevronRight size={14}/><b>{isBookPath ? (currentBook?.title || 'Book workspace') : pageName(location.pathname)}</b></div><div className="topbar-actions"><nav className="bubble-menu" aria-label="Quick actions"><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library')}><Plus size={14}/><span>Add Book</span></button><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library?upload=1')}><UploadCloud size={14}/><span>Upload PDF</span></button><button type="button" className="bubble-menu-item" onClick={()=>{const book=currentBook||books[0];if(book){setActiveBook(book);navigate(`/intelligence/${book.id}`);}else{navigate('/library');notify('Upload a book first to start an AI chat.');}}}><MessageCircle size={14}/><span>AI Chat</span></button><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library')}><Library size={14}/><span>My Library</span></button></nav><button className="global-search" onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search anything...</span><kbd>Ctrl K</kbd></button><button className="icon-btn" title="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button><button className="icon-btn notification-btn" title="Notifications" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><i/></button><span className="avatar top-avatar">{user.name?.[0]?.toUpperCase()||'L'}</span></div></header>
+    <div className="app-main"><header className="topbar"><button className="icon-btn mobile-menu-btn" onClick={()=>setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumbs"><span>Litrova</span><ChevronRight size={14}/><b>{isBookPath ? (currentBook?.title || 'Book workspace') : pageName(location.pathname)}</b></div><div className="topbar-actions"><nav className="bubble-menu" aria-label="Quick actions"><button
+  type="button"
+  className="bubble-menu-item"
+  onClick={() => {
+    navigate('/library');
+    window.setTimeout(() => {
+      litoRef.current?.react('happy', 1800);
+    }, 100);
+  }}
+>
+  <Plus size={14}/><span>Add Book</span>
+</button><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library?upload=1')}><UploadCloud size={14}/><span>Upload PDF</span></button><button type="button" className="bubble-menu-item" onClick={()=>{const book=currentBook||books[0];if(book){setActiveBook(book);navigate(`/intelligence/${book.id}`);}else{navigate('/library');notify('Upload a book first to start an AI chat.');}}}><MessageCircle size={14}/><span>AI Chat</span></button><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library')}><Library size={14}/><span>My Library</span></button></nav><button className="global-search" onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search anything...</span><kbd>Ctrl K</kbd></button><button className="icon-btn" title="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button><button className="icon-btn notification-btn" title="Notifications" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><i/></button><span className="avatar top-avatar">{user.name?.[0]?.toUpperCase()||'L'}</span></div></header>
 
 
 
@@ -967,7 +1009,11 @@ function AppShell({ user, books, loadingBooks, reloadBooks, activeBook, setActiv
 
 
 
-      <main className="page-content"><OutletFallback/></main>
+      <LitoContext.Provider value={litoRef}>
+  <main className="page-content">
+    <OutletFallback />
+  </main>
+</LitoContext.Provider>
 
 
 
@@ -977,11 +1023,22 @@ function AppShell({ user, books, loadingBooks, reloadBooks, activeBook, setActiv
 
     {searchOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSearchOpen(false)}}><div className="search-modal"><div className="search-modal-input"><Search size={19}/><input autoFocus placeholder="Search your books..." value={search} onChange={e=>setSearch(e.target.value)}/><kbd>ESC</kbd></div><div className="search-results">{results.map(book=><Link key={book.id} to={`/intelligence/${book.id}`} onClick={()=>chooseBook(book)}><span className="mini-book"><BookOpen size={15}/></span><span><b>{book.title}</b><small>{book.page_count || '—'} pages · Your library</small></span><ArrowUpRight size={16}/></Link>)}{!results.length && <p className="muted">{books.length?'No matching books found.':'Upload a book to start searching your library.'}</p>}</div><div className="search-modal-foot"><span><Command size={13}/> Search across your library</span><span>Press ESC to close</span></div></div></div>}
 
-
+    {createPortal(
+  <Mascot
+  ref={litoRef}
+  mood={litoMood}
+    size={180}
+    followPointer={true}
+    sleepAfter={60000}
+    intro={false}
+    palette="lito"
+    draggable={true}
+  />,
+  document.body
+)}
 
     </motion.div>
 );
-
 
 }
 
@@ -1007,15 +1064,32 @@ function BookContextHeader({ book }) { const { bookId } = useParams(); const id 
 
 
 
-function Dashboard({ user, books, loading }) {
+function Dashboard({ user, books, loading, onLitoMood }) {
 
-
+  const litoRef = useContext(LitoContext);
 
   const recent = [...books].slice(0,3); const totalPages = books.reduce((sum,b)=>sum+(Number(b.page_count)||0),0);
 
 
 
-  return <div className="page-stack"><PageIntro eyebrow="YOUR READING HOME" title={<>A little more room<br/>for <em>curiosity.</em></>} description={`Welcome back, ${user.name?.split(' ')[0] || 'reader'}. What would you like to explore today?`} action={<Link className="button-solid" to="/library"><Plus size={17}/> Add a book</Link>}/>
+  return <div className="page-stack"><PageIntro eyebrow="YOUR READING HOME" title={<>A little more room<br/>for <em>curiosity.</em></>} description={`Welcome back, ${user.name?.split(' ')[0] || 'reader'}. What would you like to explore today?`} 
+  action={
+  <Link
+    className="button-solid"
+    to="/library"
+    onClick={() => {
+  console.log('Add a book clicked!');
+  console.log('Lito Ref:', litoRef.current);
+
+  window.setTimeout(() => {
+    console.log('Triggering happy reaction...');
+    litoRef.current?.react('happy', 1800);
+  }, 100);
+}}
+  >
+    <Plus size={17}/> Add a book
+  </Link>
+}/>
 
 
 

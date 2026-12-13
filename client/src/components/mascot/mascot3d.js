@@ -378,7 +378,7 @@ export function createMascot(container, options = {}) {
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
-  renderer.domElement.style.touchAction = 'manipulation';
+  renderer.domElement.style.touchAction = 'none';
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
