@@ -11,7 +11,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { createMascot } from './mascot3d.js';
 
 const Mascot = forwardRef(function Mascot(
-  { mood = 'idle', size = 260, followPointer = true, sleepAfter = 25000, intro = true, onPoke, className, style },
+  { mood = 'idle', size = 260, followPointer = true, sleepAfter = 25000, intro = true, palette = 'lito', onPoke, className, style },
   ref
 ) {
   const host = useRef(null);
@@ -19,7 +19,7 @@ const Mascot = forwardRef(function Mascot(
 
   // create once (StrictMode-safe: the cleanup disposes, the re-run recreates)
   useEffect(() => {
-    engine.current = createMascot(host.current, { mood, followPointer, sleepAfter, intro, onPoke });
+    engine.current = createMascot(host.current, { mood, followPointer, sleepAfter, intro, palette, onPoke });
     return () => {
       engine.current?.dispose();
       engine.current = null;

@@ -683,6 +683,7 @@ function LitoComp({ mood = "idle" }) {
 
 
 function Auth({ onSuccess }) {
+  const [isExiting, setIsExiting] = useState(false);
   const [mode, setMode] = useState('login');
   const [form, setForm] = useState({
     name: '',
@@ -717,8 +718,16 @@ useEffect(() => {
 
       setLitoMood('happy');
 
+// Let Lito finish the happy reaction
 await new Promise(resolve => {
   window.setTimeout(resolve, 900);
+});
+
+// Slide the login page out
+setIsExiting(true);
+
+await new Promise(resolve => {
+  window.setTimeout(resolve, 650);
 });
 
 onSuccess(data);
@@ -739,7 +748,17 @@ onSuccess(data);
   }
 
   return (
-    <main className="auth-screen">
+   <motion.main
+  className="auth-screen"
+  initial={{ x: 0 }}
+  animate={{ x: isExiting ? '-100%' : 0 }}
+  transition={{
+    duration: 0.65,
+    ease: [0.76, 0, 0.24, 1]
+  }}
+  style={{ willChange: isExiting ? 'transform' : 'auto' }}
+>
+  
 
       <section className="auth-main">
         <Link to="/" className="quiet-link">← Back to home</Link>
@@ -848,7 +867,7 @@ onSuccess(data);
           </div>
         </div>
       </section>
-    </main>
+    </motion.main>
   );
 }
 
@@ -919,7 +938,16 @@ function AppShell({ user, books, loadingBooks, reloadBooks, activeBook, setActiv
 
 
 
-  return <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
+  return (
+  <motion.div
+    className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}
+    initial={{ opacity: 0, y: 10 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{
+      duration: 0.55,
+      ease: 'easeOut'
+    }}
+  >
 
     <LightRays className="app-shell-rays" raysOrigin="top-center" raysColor="#a9b99a" raysSpeed={0.18} lightSpread={0.8} rayLength={1.6} followMouse={false} noiseAmount={0.018} distortion={0.008} />
 
@@ -951,8 +979,8 @@ function AppShell({ user, books, loadingBooks, reloadBooks, activeBook, setActiv
 
 
 
-  </div>;
-
+    </motion.div>
+);
 
 
 }
