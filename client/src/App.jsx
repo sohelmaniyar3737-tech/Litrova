@@ -59,6 +59,7 @@ import Mascot from './components/mascot/Mascot';
 
 
 const LitoContext = createContext(null);
+const LitoLoadingContext = createContext(() => {});
 
 
 const NAV = [
@@ -678,7 +679,7 @@ function LitoComp({ mood = "idle" }) {
         mood={moodMap[mood] || "idle"}
         size={180}
         followPointer={true}
-        sleepAfter={60000}
+        sleepAfter={30000}
         intro={false}
       />
     </div>
@@ -895,27 +896,48 @@ function AppShell({ user, books, loadingBooks, reloadBooks, activeBook, setActiv
   const [mobileOpen, setMobileOpen] = useState(false); const [litoMood, setLitoMood] = useState('idle'); const litoRef = useRef(null); const [searchOpen, setSearchOpen] = useState(false); const [search, setSearch] = useState(''); const [bookMenuId, setBookMenuId] = useState(null); const [bookMenuPosition, setBookMenuPosition] = useState({ top: 0, left: 0 }); const [pinnedBookIds, setPinnedBookIds] = useState(() => { try { return JSON.parse(localStorage.getItem('litrova_pinned_books') || '[]').map(String); } catch { return []; } }); const location = useLocation(); const navigate = useNavigate();
 
 
-useEffect(() => {
-  let timer;
+const [litoLoadingTasks, setLitoLoadingTasks] = useState({});
 
-  if (location.pathname !== '/dashboard') {
-    setLitoMood('idle');
-    return;
-  }
+  const setLitoLoading = (task, active) => {
+    setLitoLoadingTasks(current => {
+      if (current[task] === active) return current;
+      const next = { ...current };
+      if (active) next[task] = true;
+      else delete next[task];
+      return next;
+    });
+  };
 
-  if (loadingBooks) {
-    setLitoMood('think');
-    return;
-  }
+  const hasLitoLoadingTask = Object.keys(litoLoadingTasks).length > 0;
 
-  setLitoMood('wave');
+  useEffect(() => {
+    let timer;
 
-  timer = window.setTimeout(() => {
-    setLitoMood('idle');
-  }, 2500);
+    if (hasLitoLoadingTask) {
+      setLitoMood('loading');
+      return;
+    }
 
-  return () => window.clearTimeout(timer);
-}, [location.pathname, loadingBooks]);
+    if (location.pathname.startsWith('/reader/')) {
+      setLitoMood('reading');
+      return;
+    }
+
+    if (location.pathname !== '/dashboard') {
+      setLitoMood('idle');
+      return;
+    }
+
+    if (loadingBooks) {
+      setLitoMood('loading');
+      return;
+    }
+
+    setLitoMood('wave');
+    timer = window.setTimeout(() => setLitoMood('idle'), 2500);
+
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, loadingBooks, hasLitoLoadingTask]);
 
 
  const isBookPath = /^\/(reader|intelligence|books)\//.test(location.pathname);
@@ -1001,7 +1023,57 @@ useEffect(() => {
   }}
 >
   <Plus size={14}/><span>Add Book</span>
-</button><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library?upload=1')}><UploadCloud size={14}/><span>Upload PDF</span></button><button type="button" className="bubble-menu-item" onClick={()=>{const book=currentBook||books[0];if(book){setActiveBook(book);navigate(`/intelligence/${book.id}`);}else{navigate('/library');notify('Upload a book first to start an AI chat.');}}}><MessageCircle size={14}/><span>AI Chat</span></button><button type="button" className="bubble-menu-item" onClick={()=>navigate('/library')}><Library size={14}/><span>My Library</span></button></nav><button className="global-search" onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search anything...</span><kbd>Ctrl K</kbd></button><button className="icon-btn" title="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button><button className="icon-btn notification-btn" title="Notifications" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><i/></button><span className="avatar top-avatar">{user.name?.[0]?.toUpperCase()||'L'}</span></div></header>
+</button>
+<button
+  type="button"
+  className="bubble-menu-item"
+  onClick={() => {
+    navigate('/library?upload=1');
+
+    window.setTimeout(() => {
+      litoRef.current?.react('happy', 1800);
+    }, 100);
+  }}
+>
+  <UploadCloud size={14}/>
+  <span>Upload PDF</span>
+</button>
+<button
+  type="button"
+  className="bubble-menu-item"
+  onClick={() => {
+    const book = currentBook || books[0];
+
+    if (book) {
+      setActiveBook(book);
+      navigate(`/intelligence/${book.id}`);
+
+      window.setTimeout(() => {
+        litoRef.current?.react('think', 1800);
+      }, 100);
+    } else {
+      navigate('/library');
+      notify('Upload a book first to start an AI chat.');
+    }
+  }}
+>
+  <MessageCircle size={14}/>
+  <span>AI Chat</span>
+</button>
+<button
+  type="button"
+  className="bubble-menu-item"
+  onClick={() => {
+    navigate('/library');
+
+    window.setTimeout(() => {
+      litoRef.current?.react('happy', 1800);
+    }, 100);
+  }}
+>
+  <Library size={14}/>
+  <span>My Library</span>
+</button></nav><button className="global-search" onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search anything...</span><kbd>Ctrl K</kbd></button><button className="icon-btn" title="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button><button className="icon-btn notification-btn" title="Notifications" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><i/></button><span className="avatar top-avatar">{user.name?.[0]?.toUpperCase()||'L'}</span></div></header>
 
 
 
@@ -1010,10 +1082,12 @@ useEffect(() => {
 
 
       <LitoContext.Provider value={litoRef}>
-  <main className="page-content">
-    <OutletFallback />
-  </main>
-</LitoContext.Provider>
+        <LitoLoadingContext.Provider value={setLitoLoading}>
+          <main className="page-content">
+            <OutletFallback />
+          </main>
+        </LitoLoadingContext.Provider>
+      </LitoContext.Provider>
 
 
 
@@ -1097,7 +1171,17 @@ function Dashboard({ user, books, loading, onLitoMood }) {
 
 
 
-    <section className="section-block"><div className="section-title-row"><div><span className="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2>Recently added</h2></div><Link className="text-action" to="/library">View library <ArrowUpRight size={15}/></Link></div>{recent.length?<div className="dashboard-books">{recent.map((book,i)=><BookCard key={book.id} book={book} index={i}/>)}</div>:<EmptyState icon={BookOpen} title="Your library starts with a page." text="Upload a PDF to begin exploring ideas, passages and conversations." action={<Link className="button-solid" to="/library"><UploadCloud size={16}/> Upload your first book</Link>}/>}</section>
+    <section className="section-block"><div className="section-title-row"><div><span className="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2>Recently added</h2></div><Link
+  className="text-action"
+  to="/library"
+  onClick={() => {
+    window.setTimeout(() => {
+      litoRef.current?.react('happy', 1800);
+    }, 100);
+  }}
+>
+  View library <ArrowUpRight size={15}/>
+</Link></div>{recent.length?<div className="dashboard-books">{recent.map((book,i)=><BookCard key={book.id} book={book} index={i}/>)}</div>:<EmptyState icon={BookOpen} title="Your library starts with a page." text="Upload a PDF to begin exploring ideas, passages and conversations." action={<Link className="button-solid" to="/library"><UploadCloud size={16}/> Upload your first book</Link>}/>}</section>
 
 
 
@@ -1320,6 +1404,7 @@ function EmptyState({ icon: Icon, title, text, action }) { return <div className
 
 
 function LibraryPage({ books, loading, reload, notify, setActiveBook }) {
+  const setLitoLoading = useContext(LitoLoadingContext);
 
 
 
@@ -1339,6 +1424,7 @@ function LibraryPage({ books, loading, reload, notify, setActiveBook }) {
   if (!file) return false;
 
   setUploading(true);
+  setLitoLoading('pdf-upload', true);
 
   try {
     const body = new FormData();
@@ -1359,6 +1445,7 @@ function LibraryPage({ books, loading, reload, notify, setActiveBook }) {
     return false;
   } finally {
     setUploading(false);
+    setLitoLoading('pdf-upload', false);
   }
 }
 
@@ -1452,6 +1539,7 @@ function BookRoutePage({ kind, books, activeBook, setActiveBook, setBooks, notif
 
 
 function ReaderPage({ book, notify, onPageCount }) {
+  const setLitoLoading = useContext(LitoLoadingContext);
   const [searchParams] = useSearchParams();
   const initialPage = Math.max(1, Number(searchParams.get('page')) || 1);
   const [page, setPage] = useState(initialPage);
@@ -1472,6 +1560,7 @@ function ReaderPage({ book, notify, onPageCount }) {
     let active = true;
     let loadedDocument;
     setPdfLoading(true);
+    setLitoLoading('reader-pdf', true);
     setPdfError('');
     setPdfDocument(null);
     fetchFile(`/books/${book.id}/file`)
@@ -1496,9 +1585,13 @@ function ReaderPage({ book, notify, onPageCount }) {
         }
       })
       .catch(error => { if (active) setPdfError(error.message || 'Could not read this PDF.'); })
-      .finally(() => { if (active) setPdfLoading(false); });
+      .finally(() => {
+        if (active) setPdfLoading(false);
+        setLitoLoading('reader-pdf', false);
+      });
     return () => {
       active = false;
+      setLitoLoading('reader-pdf', false);
       if (renderTaskRef.current) renderTaskRef.current.cancel();
       if (loadedDocument) loadedDocument.destroy();
     };
@@ -1682,6 +1775,7 @@ function ReaderPage({ book, notify, onPageCount }) {
 
 
 function IntelligencePage({ book, notify }) {
+  const setLitoLoading = useContext(LitoLoadingContext);
 
 
 
@@ -2026,6 +2120,7 @@ function IntelligencePage({ book, notify }) {
 
 
     setSending(true);
+    setLitoLoading('ai-response', true);
 
 
 
@@ -2086,6 +2181,7 @@ function IntelligencePage({ book, notify }) {
 
 
       setSending(false);
+      setLitoLoading('ai-response', false);
 
 
 

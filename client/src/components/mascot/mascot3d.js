@@ -13,7 +13,19 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-export const MOOD_NAMES = ['idle', 'wave', 'happy', 'think', 'confused', 'shy', 'sleepy', 'surprised', 'waking'];
+export const MOOD_NAMES = [
+  'idle',
+  'wave',
+  'happy',
+  'think',
+  'confused',
+  'shy',
+  'sleepy',
+  'surprised',
+  'waking',
+  'reading',
+  'loading'
+];
 
 // Two colour sets. 'litrova' (default) is a deep forest green that sits on the dark app theme.
 // 'lito' is the brighter olive + gold look of the original character art.
@@ -60,6 +72,7 @@ const ARM_POSES = {
   wave: { rz: -0.6, pz: 0.3 },
   hide: { rz: 1.1, pz: 0.8 },
   chin: { rz: 1.9, pz: 0.8 },
+  hold: { rz: 2.35, pz: 0.9 },
 };
 
 // Every mood is just a set of target values. The engine eases toward them.
@@ -86,6 +99,11 @@ const BASE = {
   sparkle: 0,
   sweat: 0,
   slow: 1, // time scale for bobbing (sleepy is slow)
+  gazeOrbit: 0,
+  scan: 0,
+  book: 0,
+  dots: 0,
+  spin: 1,
 };
 
 const MOODS = {
@@ -119,6 +137,15 @@ const MOODS = {
     eye: 1.25, browY: 0.2, curve: 0, mouthOpen: 0.9, mouthW: 0.55, cheek: 0.25,
     armR: 'up', armL: 'up', follow: 0.6,
   },
+  reading: {
+    eye: 0.82, browY: 0.02, curve: 0.55, mouthOpen: 0, mouthW: 0.8, cheek: 0.7, armR: 'hold', armL: 'hold',
+book: 1, follow: 0, lookY: -0.85, scan: 1, lean: 0.1, tilt: 0.03, sway: 0.2,
+},
+
+loading: {
+  eye: 1, browY: 0.03, curve: 0.1, mouthOpen: 0.35, mouthW: 0.45, cheek: 0.45,
+follow: 0, gazeOrbit: 1, dots: 1, spin: 4, bounce: 0.18, sway: 0.5, tilt: 0.04,
+},
 };
 
 const NUMERIC_KEYS = Object.keys(BASE).filter((k) => typeof BASE[k] === 'number');
@@ -354,7 +381,7 @@ export function createMascot(container, options = {}) {
   const {
     mood: initialMood = 'idle',
     followPointer = true,
-    sleepAfter = 60000, // ms of no activity before dozing off (0 = never)
+    sleepAfter = 30000, // ms of no activity before dozing off (0 = never)
     intro = true, // wave hello on load
     onPoke = null, // called when the user clicks the mascot
     maxPixelRatio = 2,
@@ -636,6 +663,88 @@ export function createMascot(container, options = {}) {
     return d;
   });
 
+  // Little reading book
+const readBook = new THREE.Group();
+
+readBook.position.set(0, -0.76, 0.86);
+readBook.rotation.x = -0.5;
+readBook.visible = false;
+
+rig.add(readBook);
+
+add(readBook, rbox(1.02, 0.6, 0.06, 0.03, 3), mCover, 0, 0, -0.04);
+
+[-1, 1].forEach((sd) => {
+  const pg = add(
+    readBook,
+    rbox(0.46, 0.52, 0.045, 0.02, 3),
+    mCreamLight,
+    sd * 0.235,
+    0,
+    0.005
+  );
+
+  pg.rotation.y = -sd * 0.1;
+
+  for (let i = 0; i < 5; i++) {
+    const w = i === 4 ? 0.18 : 0.33;
+
+    const ln = add(
+      readBook,
+      rbox(w, 0.028, 0.012, 0.006, 2),
+      mCreamDeep,
+      sd * (0.235 + (i === 4 ? -0.07 : 0)),
+      0.17 - i * 0.075,
+      0.04
+    );
+
+    ln.rotation.y = -sd * 0.1;
+  }
+});
+
+add(readBook, rbox(0.045, 0.56, 0.07, 0.02, 3), mBrass, 0, 0, 0.02);
+
+add(readBook, rbox(0.05, 0.2, 0.012, 0.005, 2), mScarf, 0.05, -0.37, 0.03);
+
+// Animated page
+const flip = new THREE.Group();
+
+flip.position.set(0, 0, 0.04);
+readBook.add(flip);
+
+add(flip, rbox(0.43, 0.5, 0.012, 0.01, 2), mCream, 0.225, 0, 0);
+
+flip.visible = false;
+
+readBook.traverse((o) => {
+  o.raycast = () => {};
+});
+
+// Loading dots beside the head
+const loadDots = new THREE.Group();
+
+loadDots.position.set(1.15, 0.9, 0.5);
+loadDots.visible = false;
+
+rig.add(loadDots);
+
+const dotGeo = new THREE.SphereGeometry(0.075, 16, 12);
+
+const dotMeshes = [0, 1, 2].map((i) => {
+  const d = add(
+    loadDots,
+    dotGeo,
+    mBrassSoft,
+    i * 0.24,
+    0,
+    0
+  );
+
+  d.raycast = () => {};
+
+  return d;
+});
+
   // glowing orbit arcs
   const orbitA = new THREE.Group();
   orbitA.position.set(0, -0.15, 0);
@@ -711,7 +820,7 @@ export function createMascot(container, options = {}) {
     asleep = false;
 
     if (!tempMood && baseMood === 'idle') {
-      react('waking', 1800);
+      react('shy', 1800);
     }
   }
 }
@@ -810,6 +919,7 @@ export function createMascot(container, options = {}) {
 
   // ----- animation loop -----
   let lastTick = performance.now();
+  let ringSpin = 0;
   let elapsed = 0;
   let blinkT = 2 + Math.random() * 2;
   let blinkPhase = -1;
@@ -858,8 +968,16 @@ export function createMascot(container, options = {}) {
 
     // gaze
     const src = manualLook || pointer;
-    const gx = src.x * cur.follow + cur.lookX;
-    const gy = src.y * cur.follow + cur.lookY;
+    const gx =
+    src.x * cur.follow +
+      cur.lookX +
+      Math.cos(t * 3.2) * 0.75 * cur.gazeOrbit +
+      Math.sin(t * 0.9) * 0.4 * cur.scan;
+
+    const gy =
+      src.y * cur.follow +
+      cur.lookY +
+      Math.sin(t * 3.2) * 0.6 * cur.gazeOrbit;
 
     // blink
     blinkT -= dt;
@@ -943,6 +1061,40 @@ rig.scale.set( 1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.6);
     armR.rotation.z += idleSwing;
     armL.rotation.z -= idleSwing;
 
+    // Reading book animation
+const bookK = clamp(cur.book, 0, 1);
+
+readBook.visible = bookK > 0.03;
+
+readBook.scale.setScalar(0.4 + 0.6 * bookK);
+
+readBook.position.y =
+  -0.76 + Math.sin(t * 1.7) * 0.012 * motion;
+
+const fp = (t % 3.6) / 0.7;
+
+flip.visible = bookK > 0.8 && fp < 1;
+
+if (flip.visible) {
+  const e = fp * fp * (3 - 2 * fp);
+  flip.rotation.y = -Math.PI * e * 0.97;
+}
+
+// Loading dots animation
+const dotK = clamp(cur.dots, 0, 1);
+
+loadDots.visible = dotK > 0.03;
+
+dotMeshes.forEach((d, i) => {
+  const ph = Math.sin(t * 5.5 - i * 0.8);
+
+  d.position.y = Math.max(0, ph) * 0.2 * dotK;
+
+  d.scale.setScalar(
+    Math.max(0.001, dotK * (0.8 + 0.35 * Math.max(0, ph)))
+  );
+});
+
     // accessories
     bookmark.rotation.z = Math.sin(t * 1.4) * 0.05 + sway * 0.8 - stretch * 1.5;
     tail1.rotation.z = 0.12 + Math.sin(t * 2.2) * 0.09 * motion - stretch * 2;
@@ -957,10 +1109,19 @@ rig.scale.set( 1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.6);
     });
 
     // orbit arcs drift slowly and glow a bit more when happy
-    ringA.rotation.z = t * 0.45 * motion;
-    ringB.rotation.z = -t * 0.32 * motion + 2;
-    mRing.opacity = 0.6 + 0.3 * clamp(cur.sparkle, 0, 1);
-    mRingSoft.opacity = 0.4 + 0.3 * clamp(cur.sparkle, 0, 1);
+    ringSpin += dt * cur.spin;
+
+ringA.rotation.z = ringSpin * 0.45 * motion;
+ringB.rotation.z = -ringSpin * 0.32 * motion + 2;
+
+const spinGlow = 0.1 * clamp(cur.spin - 1, 0, 3);
+
+mRing.opacity =
+  0.6 + 0.3 * clamp(cur.sparkle, 0, 1) + spinGlow;
+
+mRingSoft.opacity =
+  0.4 + 0.3 * clamp(cur.sparkle, 0, 1) + spinGlow;
+
 
     // sparkles: four-point stars that always face the camera
     sparkles.forEach((s, i) => {
