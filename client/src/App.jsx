@@ -693,6 +693,7 @@ function LitoComp({ mood = "idle" }) {
 
 
 function Auth({ onSuccess }) {
+  const googleButtonRef = useRef(null);
   const [isExiting, setIsExiting] = useState(false);
   const [mode, setMode] = useState('login');
   const [form, setForm] = useState({
@@ -713,6 +714,116 @@ useEffect(() => {
 
   return () => window.clearTimeout(timer);
 }, [litoMood]);
+
+
+useEffect(() => {
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+  if (!clientId || !googleButtonRef.current) {
+    setError('Google login is not configured.');
+    return;
+  }
+
+  let cancelled = false;
+
+  const initializeGoogle = () => {
+    if (cancelled || !window.google?.accounts?.id || !googleButtonRef.current) {
+      return;
+    }
+
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+
+      callback: async (response) => {
+        if (busy) return;
+
+        setBusy(true);
+        setError('');
+        setLitoMood('thinking');
+
+        try {
+          const data = await api('/auth/google', {
+            method: 'POST',
+            body: JSON.stringify({
+              credential: response.credential
+            })
+          });
+
+          setLitoMood('happy');
+
+          await new Promise(resolve => {
+            window.setTimeout(resolve, 900);
+          });
+
+          setIsExiting(true);
+
+          await new Promise(resolve => {
+            window.setTimeout(resolve, 650);
+          });
+
+          onSuccess(data);
+
+        } catch (err) {
+          setError(err.message);
+          setLitoMood('error');
+        } finally {
+          setBusy(false);
+        }
+      }
+    });
+
+    googleButtonRef.current.innerHTML = '';
+
+    window.google.accounts.id.renderButton(
+      googleButtonRef.current,
+      {
+        type: 'standard',
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'rectanglar',
+        width: 340,
+        logo_alignment: 'left'
+      }
+    );
+  };
+
+  if (window.google?.accounts?.id) {
+    initializeGoogle();
+  } else {
+    let script = document.querySelector(
+      'script[src="https://accounts.google.com/gsi/client"]'
+    );
+
+    if (!script) {
+      script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+
+    script.addEventListener('load', initializeGoogle);
+    script.addEventListener('error', () => {
+      if (!cancelled) {
+        setError('Unable to load Google login. Please try again.');
+      }
+    });
+
+    if (script.dataset.loaded === 'true') {
+      initializeGoogle();
+    } else {
+      script.addEventListener('load', () => {
+        script.dataset.loaded = 'true';
+      }, { once: true });
+    }
+  }
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+
 
   async function submit(e) {
     e.preventDefault();
@@ -792,6 +903,10 @@ onSuccess(data);
               : 'A thoughtful reading space, made yours.'}
           </p>
 
+
+        
+
+
           <form onSubmit={submit}>
             {mode === 'signup' && (
               <label>
@@ -854,6 +969,19 @@ onSuccess(data);
               <ArrowUpRight size={16} />
             </button>
           </form>
+
+
+
+          <div className="google-login-section">
+  <div
+    ref={googleButtonRef}
+    className="google-button-container"
+  />
+
+  <div className="auth-divider">
+    <span>OR CONTINUE WITH EMAIL</span>
+  </div>
+</div>
 
           <p className="auth-switch">
             {mode === 'login'

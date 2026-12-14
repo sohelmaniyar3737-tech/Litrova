@@ -69,34 +69,52 @@ router.post('/google', async (req, res, next) => {
 
     const payload = ticket.getPayload();
 
-    if (!payload || payload.email_verified !== true) {
-      return res.status(401).json({
-        message: 'Google email verification failed.'
-      });
-    }
+if (
+  !payload ||
+  payload.email_verified !== true ||
+  payload.iss !== 'https://accounts.google.com' ||
+  !payload.sub ||
+  !payload.email
+) {
+  return res.status(401).json({
+    message: 'Google account verification failed.'
+  });
+}
 
-    const googleId = payload.sub;
-    const email = payload.email.toLowerCase();
-    const name = payload.name || email.split('@')[0];
+const googleId = payload.sub;
+const email = payload.email.toLowerCase();
+const name = payload.name || email.split('@')[0];
 
-    const result = await pool.query(
-      `INSERT INTO users (name, email, password_hash, google_id)
-       VALUES ($1, $2, NULL, $3)
-       ON CONFLICT (email)
-       DO UPDATE SET google_id = COALESCE(users.google_id, EXCLUDED.google_id)
-       WHERE users.google_id IS NULL
-          OR users.google_id = EXCLUDED.google_id
-       RETURNING id, name, email`,
-      [name, email, googleId]
-    );
+let user;
 
-    const user = result.rows[0];
+const linkedAccount = await pool.query(
+  'SELECT id, name, email FROM users WHERE google_id = $1',
+  [googleId]
+);
 
-    if (!user) {
-      return res.status(409).json({
-        message: 'This email is already linked to another Google account.'
-      });
-    }
+if (linkedAccount.rows.length) {
+  user = linkedAccount.rows[0];
+} else {
+  const existingAccount = await pool.query(
+    'SELECT id FROM users WHERE email = $1',
+    [email]
+  );
+
+  if (existingAccount.rows.length) {
+    return res.status(409).json({
+      message: 'An account with this email already exists. Sign in with your password first.'
+    });
+  }
+
+  const result = await pool.query(
+    `INSERT INTO users (name, email, password_hash, google_id)
+     VALUES ($1, $2, NULL, $3)
+     RETURNING id, name, email`,
+    [name, email, googleId]
+  );
+
+  user = result.rows[0];
+}
 
     const token = jwt.sign(
       { id: user.id, email: user.email },

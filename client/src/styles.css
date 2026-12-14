@@ -2350,3 +2350,38 @@ button:disabled,
   width: min(420px, 100%);
   margin: auto;
 }
+
+
+.google-login-section {
+  width: 100%;
+  margin-top: 45px;
+}
+
+.google-button-container {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  color: #8b897d;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.google-button-container iframe {
+  border-radius: 20px !important;
+}
