@@ -840,6 +840,8 @@ const dotMeshes = [0, 1, 2].map((i) => {
 
   function setMood(name) {
     if (!MOODS[name]) return;
+    tempMood = null;
+    tempUntil = 0;
     baseMood = name;
     wake();
     applyEffective();

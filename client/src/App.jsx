@@ -1535,6 +1535,8 @@ function LibraryPage({ books, loading, reload, notify, setActiveBook }) {
   const setLitoLoading = useContext(LitoLoadingContext);
 
 
+const litoRef = useContext(LitoContext);
+
 
   const [query,setQuery]=useState(''); const [file,setFile]=useState(null); const [title,setTitle]=useState(''); const [uploading,setUploading]=useState(false); const [filter,setFilter]=useState('all'); const [searchParams,setSearchParams]=useSearchParams(); const uploadInputRef=useRef(null);
 
@@ -1903,7 +1905,7 @@ function ReaderPage({ book, notify, onPageCount }) {
 
 
 function IntelligencePage({ book, notify }) {
-  const setLitoLoading = useContext(LitoLoadingContext);
+  const litoRef = useContext(LitoContext);
 
 
 
@@ -1928,6 +1930,7 @@ function IntelligencePage({ book, notify }) {
 
 
   const [sending, setSending] = useState(false);
+  const typingTimerRef = useRef(null);
 
 
 
@@ -2248,7 +2251,7 @@ function IntelligencePage({ book, notify }) {
 
 
     setSending(true);
-    setLitoLoading('ai-response', true);
+    litoRef.current?.setMood('think');
 
 
 
@@ -2282,18 +2285,22 @@ function IntelligencePage({ book, notify }) {
 
       setSources(data.sources || []);
 
-
-
       const list = await api(`/chat/conversations?bookId=${encodeURIComponent(book.id)}`);
 
 
 
       setConversations(list.conversations || []);
 
+      litoRef.current?.setMood('idle');
+      litoRef.current?.react('happy', 1800);
+
 
 
     } catch (err) {
 
+
+      litoRef.current?.setMood('idle');
+      litoRef.current?.react('confused', 1800);
 
 
       setMessages(current => [...current, { role: 'assistant', content: `I couldn't complete that request: ${err.message}` }]);
@@ -2304,16 +2311,9 @@ function IntelligencePage({ book, notify }) {
 
 
 
-    } finally {
-
-
-
-      setSending(false);
-      setLitoLoading('ai-response', false);
-
-
-
-    }
+  } finally {
+    setSending(false);
+  }
 
 
 
@@ -2477,7 +2477,38 @@ function IntelligencePage({ book, notify }) {
 
 
 
-      <form className="chat-composer" onSubmit={send}><textarea rows="2" value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder={`Ask something about ${book.title}...`}/><div><span><ShieldCheckIcon/> Grounded in your uploaded book</span><button disabled={!input.trim() || sending || loadingHistory}><Send size={17}/></button></div></form>
+      <form className="chat-composer" onSubmit={send}>
+  <textarea
+    rows="2"
+    value={input}
+    onChange={e => {
+  setInput(e.target.value);
+
+  if (!sending) {
+    litoRef.current?.setMood('surprised');
+
+    clearTimeout(typingTimerRef.current);
+
+    typingTimerRef.current = setTimeout(() => {
+      litoRef.current?.setMood('idle');
+    }, 1000);
+  }
+}}
+    onKeyDown={e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        send();
+      }
+    }}
+    placeholder={`Ask something about ${book.title}...`}
+  />
+  <div>
+    <span><ShieldCheckIcon/> Grounded in your uploaded book</span>
+    <button disabled={!input.trim() || sending || loadingHistory}>
+      <Send size={17}/>
+    </button>
+  </div>
+</form>
 
 
 
