@@ -1017,11 +1017,25 @@ onSuccess(data);
 
 
 
+function SidebarBookCover({ book, index = 0 }) {
+  const [cover, setCover] = useState(() => getStoredBookCover(book.id));
+  useEffect(() => {
+    let active = true;
+    const cached = getStoredBookCover(book.id);
+    if (cached) { setCover(cached); return () => { active = false; }; }
+    createBookCover(book).then(image => { if (active) setCover(image); }).catch(() => {});
+    return () => { active = false; };
+  }, [book.id]);
+  return <span className={`sidebar-book-cover mini-book mini-book-${index % 4} ${cover ? 'has-cover' : ''}`}>
+    {cover ? <img src={cover} alt="" loading="lazy"/> : <BookOpen size={15}/>}
+  </span>;
+}
+
 function AppShell({ user, books, loadingBooks, reloadBooks, activeBook, setActiveBook, collapsed, setCollapsed, theme, setTheme, onLogout, notify }) {
 
 
 
-  const [mobileOpen, setMobileOpen] = useState(false); const [litoMood, setLitoMood] = useState('idle'); const litoRef = useRef(null); const [searchOpen, setSearchOpen] = useState(false); const [search, setSearch] = useState(''); const [bookMenuId, setBookMenuId] = useState(null); const [bookMenuPosition, setBookMenuPosition] = useState({ top: 0, left: 0 }); const [pinnedBookIds, setPinnedBookIds] = useState(() => { try { return JSON.parse(localStorage.getItem('litrova_pinned_books') || '[]').map(String); } catch { return []; } }); const location = useLocation(); const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false); const [sidebarSections, setSidebarSections] = useState(() => { try { return JSON.parse(localStorage.getItem('litrova_sidebar_sections') || '{"space":true,"books":true,"preferences":true}'); } catch { return { space: true, books: true, preferences: true }; } }); const [litoMood, setLitoMood] = useState('idle'); const litoRef = useRef(null); const [searchOpen, setSearchOpen] = useState(false); const [search, setSearch] = useState(''); const [bookMenuId, setBookMenuId] = useState(null); const [bookMenuPosition, setBookMenuPosition] = useState({ top: 0, left: 0 }); const [pinnedBookIds, setPinnedBookIds] = useState(() => { try { return JSON.parse(localStorage.getItem('litrova_pinned_books') || '[]').map(String); } catch { return []; } }); const location = useLocation(); const navigate = useNavigate();
 
 
 const [litoLoadingTasks, setLitoLoadingTasks] = useState({});
@@ -1088,6 +1102,14 @@ const [litoLoadingTasks, setLitoLoadingTasks] = useState({});
 
 
 
+  function toggleSidebarSection(section) {
+    setSidebarSections(current => {
+      const next = { ...current, [section]: !current[section] };
+      localStorage.setItem('litrova_sidebar_sections', JSON.stringify(next));
+      return next;
+    });
+  }
+
   function chooseBook(book) { setActiveBook(book); setSearchOpen(false); setSearch(''); setBookMenuId(null); }
   function togglePinnedBook(bookId) {
     const id = String(bookId);
@@ -1132,9 +1154,65 @@ const [litoLoadingTasks, setLitoLoadingTasks] = useState({});
 
     <LightRays className="app-shell-rays" raysOrigin="top-center" raysColor="#a9b99a" raysSpeed={0.18} lightSpread={0.8} rayLength={1.6} followMouse={false} noiseAmount={0.018} distortion={0.008} />
 
-    <aside className={`app-sidebar ${mobileOpen ? 'mobile-open' : ''}`}><div className="sidebar-top"><Brand/><button className="icon-btn collapse-btn" title={collapsed?'Expand sidebar':'Collapse sidebar'} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</button><button className="icon-btn mobile-close" onClick={()=>setMobileOpen(false)}><X size={19}/></button></div><div className="sidebar-section-label">YOUR SPACE</div><nav className="primary-nav">{NAV.map(item=><NavLink key={item.to} to={item.to} title={collapsed?item.label:undefined} className={({isActive})=>`nav-item ${isActive?'active':''}`} onClick={()=>setMobileOpen(false)}><item.icon size={18}/><span>{item.label}</span></NavLink>)}</nav><div className="sidebar-section-label books-label"><span>RECENT BOOKS</span><span>{books.length}</span></div><div className="sidebar-book-list">{orderedBooks.slice(0,6).map((book,i)=><div key={book.id} className={`sidebar-book-row ${String(currentBook?.id)===String(book.id)?'active':''} ${pinnedBookIds.includes(String(book.id))?'is-pinned':''}`}><Link to={`/intelligence/${book.id}`} title={collapsed?book.title:undefined} className="sidebar-book" onClick={()=>{chooseBook(book);setMobileOpen(false)}}><span className={`mini-book mini-book-${i%4}`}><BookOpen size={13}/></span><span className="sidebar-book-title">{book.title}</span></Link><button className="sidebar-book-menu-trigger" aria-label={`Options for ${book.title}`} title="Book options" aria-haspopup="menu" aria-expanded={bookMenuId===String(book.id)} onClick={e=>{e.preventDefault();e.stopPropagation();if(bookMenuId===String(book.id)){setBookMenuId(null);return;}const rect=e.currentTarget.getBoundingClientRect();const menuWidth=204;const menuHeight=158;const left=Math.min(rect.right+8,window.innerWidth-menuWidth-12);const top=Math.max(12,Math.min(rect.top-4,window.innerHeight-menuHeight-12));setBookMenuPosition({top,left});setBookMenuId(String(book.id));}}><MoreHorizontal size={17}/></button>{bookMenuId===String(book.id)&&createPortal(<><button className="book-menu-dismiss" aria-label="Close book options" onClick={()=>setBookMenuId(null)}/><div className="book-options-menu" role="menu" style={{top:bookMenuPosition.top,left:bookMenuPosition.left}}><button role="menuitem" onClick={()=>togglePinnedBook(book.id)}><Pin size={15}/>{pinnedBookIds.includes(String(book.id))?'Unpin':'Pin'}</button><button role="menuitem" onClick={()=>renameBook(book)}><Pencil size={15}/>Rename</button><div className="book-menu-divider"/><button role="menuitem" className="danger" onClick={()=>deleteBook(book)}><Trash2 size={15}/>Delete</button></div></>,document.body)}</div>)}{!books.length && !loadingBooks && <span className="sidebar-empty">{collapsed?'—':'Your books will appear here'}</span>}</div><div className="sidebar-bottom"><NavLink to="/settings" title={collapsed?'Settings':undefined} className={({isActive})=>`nav-item ${isActive?'active':''}`} onClick={()=>setMobileOpen(false)}><Settings size={18}/><span>Settings</span></NavLink><div className="profile-mini"><span className="avatar">{user.name?.[0]?.toUpperCase()||'L'}</span><span className="profile-name"><b>{user.name || 'Reader'}</b><small>Personal library</small></span><button className="icon-btn signout-btn" title="Sign out" onClick={onLogout}><LogOut size={16}/></button></div></div></aside>
+    <aside className={`app-sidebar ${mobileOpen ? 'mobile-open' : ''}`} aria-label="Main sidebar">
+      <div className="sidebar-top">
+        <Brand/>
+        <button className="icon-btn collapse-btn" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}>
+          {collapsed ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}
+        </button>
+        <button className="icon-btn mobile-close" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><X size={19}/></button>
+      </div>
 
+      <section className="sidebar-group">
+        <button className="sidebar-section-toggle" aria-expanded={sidebarSections.space} onClick={() => toggleSidebarSection('space')}>
+          <span className="sidebar-section-label">YOUR SPACE</span><ChevronRight size={14}/>
+        </button>
+        {sidebarSections.space && <nav className="primary-nav" aria-label="Your space">
+          {NAV.map(item => <NavLink key={item.to} to={item.to} title={collapsed ? item.label : undefined} className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
+            <item.icon size={18}/><span>{item.label}</span>
+          </NavLink>)}
+        </nav>}
+      </section>
 
+      <section className="sidebar-group sidebar-books-group">
+        <button className="sidebar-section-toggle books-label" aria-expanded={sidebarSections.books} onClick={() => toggleSidebarSection('books')}>
+          <span className="sidebar-section-label">RECENT BOOKS <span className="sidebar-count">{books.length}</span></span><ChevronRight size={14}/>
+        </button>
+        {sidebarSections.books && <div className="sidebar-book-list">
+          {orderedBooks.slice(0, 6).map((book, i) => <div key={book.id} className={`sidebar-book-row ${String(currentBook?.id) === String(book.id) ? 'active' : ''} ${pinnedBookIds.includes(String(book.id)) ? 'is-pinned' : ''}`}>
+            <Link to={`/intelligence/${book.id}`} title={collapsed ? book.title : undefined} className="sidebar-book" onClick={() => { chooseBook(book); setMobileOpen(false); }}>
+              <SidebarBookCover book={book} index={i}/>
+              <span className="sidebar-book-copy"><span className="sidebar-book-title">{book.title}</span><small>{book.page_count || '—'} pages</small></span>
+            </Link>
+            <button className="sidebar-book-menu-trigger" aria-label={`Options for ${book.title}`} title="Book options" aria-haspopup="menu" aria-expanded={bookMenuId === String(book.id)} onClick={e => { e.preventDefault(); e.stopPropagation(); if (bookMenuId === String(book.id)) { setBookMenuId(null); return; } const rect = e.currentTarget.getBoundingClientRect(); const menuWidth = 204; const menuHeight = 158; const left = Math.min(rect.right + 8, window.innerWidth - menuWidth - 12); const top = Math.max(12, Math.min(rect.top - 4, window.innerHeight - menuHeight - 12)); setBookMenuPosition({top,left}); setBookMenuId(String(book.id)); }}>
+              <MoreHorizontal size={17}/>
+            </button>
+            {bookMenuId === String(book.id) && createPortal(<><button className="book-menu-dismiss" aria-label="Close book options" onClick={() => setBookMenuId(null)}/><div className="book-options-menu" role="menu" style={{top:bookMenuPosition.top,left:bookMenuPosition.left}}>
+              <button role="menuitem" onClick={() => togglePinnedBook(book.id)}><Pin size={15}/>{pinnedBookIds.includes(String(book.id)) ? 'Unpin' : 'Pin'}</button>
+              <button role="menuitem" onClick={() => renameBook(book)}><Pencil size={15}/>Rename</button>
+              <div className="book-menu-divider"/>
+              <button role="menuitem" className="danger" onClick={() => deleteBook(book)}><Trash2 size={15}/>Delete</button>
+            </div></>, document.body)}
+          </div>)}
+          {!books.length && !loadingBooks && <span className="sidebar-empty">Your books will appear here</span>}
+          {books.length > 6 && <Link to="/library" className="sidebar-view-all" onClick={() => setMobileOpen(false)}>View all books <ArrowUpRight size={13}/></Link>}
+        </div>}
+      </section>
+
+      <div className="sidebar-bottom">
+        <section className="sidebar-group sidebar-preferences-group">
+          <button className="sidebar-section-toggle" aria-expanded={sidebarSections.preferences} onClick={() => toggleSidebarSection('preferences')}>
+            <span className="sidebar-section-label">PREFERENCES</span><ChevronRight size={14}/>
+          </button>
+          {sidebarSections.preferences && <NavLink to="/settings" title={collapsed ? 'Settings' : undefined} className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setMobileOpen(false)}><Settings size={18}/><span>Settings</span></NavLink>}
+        </section>
+        <div className="profile-mini">
+          <span className="avatar">{user.name?.[0]?.toUpperCase() || 'L'}</span>
+          <span className="profile-name"><b>{user.name || 'Reader'}</b><small>Personal library</small></span>
+          <button className="icon-btn signout-btn" title="Sign out" aria-label="Sign out" onClick={onLogout}><LogOut size={16}/></button>
+        </div>
+      </div>
+    </aside>
 
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}/>}
 
