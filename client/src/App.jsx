@@ -43,7 +43,7 @@ import {
 
 
 
-import { api, fetchFile, clearSession, getToken, getUser, setSession } from './lib/api';
+import { api, fetchFile, uploadFile, clearSession, getToken, getUser, setSession } from './lib/api';
 import * as pdfjsLib from 'pdfjs-dist';
 import { TextLayer } from 'pdfjs-dist';
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
@@ -358,7 +358,10 @@ function App() {
 
     <Route
       path="settings/*"
-      element={<SettingsPage user={user} theme={theme} setTheme={setTheme} />}
+      element={<SettingsPage user={user} theme={theme} setTheme={setTheme} onUserUpdate={(nextUser) => {
+        setUser(nextUser);
+        setSession(getToken(), nextUser);
+      }} onLogout={logout} notify={notify} />}
     />
 
     <Route
@@ -1207,7 +1210,7 @@ const [litoLoadingTasks, setLitoLoadingTasks] = useState({});
           {sidebarSections.preferences && <NavLink to="/settings" title={collapsed ? 'Settings' : undefined} className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setMobileOpen(false)}><Settings size={18}/><span>Settings</span></NavLink>}
         </section>
         <div className="profile-mini">
-          <span className="avatar">{user.name?.[0]?.toUpperCase() || 'L'}</span>
+          <UserAvatar user={user} className="avatar" />
           <span className="profile-name"><b>{user.name || 'Reader'}</b><small>Personal library</small></span>
           <button className="icon-btn signout-btn" title="Sign out" aria-label="Sign out" onClick={onLogout}><LogOut size={16}/></button>
         </div>
@@ -1279,7 +1282,7 @@ const [litoLoadingTasks, setLitoLoadingTasks] = useState({});
 >
   <Library size={14}/>
   <span>My Library</span>
-</button></nav><button className="global-search" onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search anything...</span><kbd>Ctrl K</kbd></button><button className="icon-btn" title="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button><button className="icon-btn notification-btn" title="Notifications" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><i/></button><span className="avatar top-avatar">{user.name?.[0]?.toUpperCase()||'L'}</span></div></header>
+</button></nav><button className="global-search" onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search anything...</span><kbd>Ctrl K</kbd></button><button className="icon-btn" title="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={18}/>:<Sun size={18}/>}</button><button className="icon-btn notification-btn" title="Notifications" onClick={()=>notify('You are all caught up.')}><Bell size={18}/><i/></button><button type="button" className="icon-btn top-profile-btn" title="Open settings" aria-label="Open settings" onClick={() => navigate('/settings')}><UserAvatar user={user} className="avatar top-avatar" /></button></div></header>
 
 
 
@@ -1746,6 +1749,81 @@ function BookRoutePage({ kind, books, activeBook, setActiveBook, setBooks, notif
 
 
 
+function PdfDocumentPage({ pdfDocument, pageNumber, zoom, readerTheme, onVisible, registerPage, onSelection }) {
+  const wrapperRef = useRef(null);
+  const canvasRef = useRef(null);
+  const textLayerRef = useRef(null);
+  const [shouldRender, setShouldRender] = useState(false);
+  const [renderError, setRenderError] = useState('');
+
+  useEffect(() => {
+    const node = wrapperRef.current;
+    if (!node) return undefined;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setShouldRender(true);
+        observer.disconnect();
+      }
+    }, { root: document.querySelector('.reader-pages-container'), rootMargin: '900px 0px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!shouldRender || !pdfDocument || !canvasRef.current || !textLayerRef.current) return undefined;
+    let cancelled = false;
+    let renderTask;
+    let pageProxy;
+    async function render() {
+      try {
+        setRenderError('');
+        pageProxy = await pdfDocument.getPage(pageNumber);
+        if (cancelled) return;
+        const canvas = canvasRef.current;
+        const layer = textLayerRef.current;
+        const context = canvas.getContext('2d');
+        const baseViewport = pageProxy.getViewport({ scale: 1 });
+        const frame = wrapperRef.current?.querySelector('.litrova-pdf-page');
+        const availableWidth = Math.max(240, (frame?.clientWidth || 900) - 26);
+        const fittedScale = Math.min(Math.min(850, availableWidth) / baseViewport.width, 1.8);
+        const viewport = pageProxy.getViewport({ scale: fittedScale * zoom });
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(viewport.width * pixelRatio);
+        canvas.height = Math.floor(viewport.height * pixelRatio);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        layer.replaceChildren();
+        layer.style.width = `${Math.floor(viewport.width)}px`;
+        layer.style.height = `${Math.floor(viewport.height)}px`;
+        layer.style.setProperty('--scale-factor', String(fittedScale * zoom));
+        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        renderTask = pageProxy.render({ canvasContext: context, viewport });
+        await renderTask.promise;
+        if (cancelled) return;
+        const textContent = await pageProxy.getTextContent();
+        if (cancelled) return;
+        const textLayer = new TextLayer({ textContentSource: textContent, container: layer, viewport });
+        await textLayer.render();
+      } catch (error) {
+        if (!cancelled && error?.name !== 'RenderingCancelledException') setRenderError(error.message || 'Could not render this page.');
+      }
+    }
+    render();
+    return () => { cancelled = true; if (renderTask) renderTask.cancel(); };
+  }, [shouldRender, pdfDocument, pageNumber, zoom]);
+
+  return <article ref={node => { wrapperRef.current = node; registerPage(pageNumber, node); }} className="reader-scroll-page" data-page={pageNumber} onMouseUp={onSelection} onKeyUp={onSelection}>
+    <div className={`litrova-pdf-page reading-theme-${readerTheme} ${pageNumber === 1 ? 'reader-cover-page' : ''}`}>
+      {shouldRender ? <div className="litrova-pdf-document">
+        <canvas ref={canvasRef} className="litrova-pdf-canvas" aria-label={`Page ${pageNumber}`}/>
+        <div ref={textLayerRef} className="litrova-pdf-text-layer"/>
+      </div> : <div className="pdf-page-placeholder">Preparing page {pageNumber}…</div>}
+      {renderError && <div className="pdf-page-placeholder pdf-viewer-error">{renderError}</div>}
+    </div>
+    <span className="reader-scroll-page-number">{pageNumber}</span>
+  </article>;
+}
+
 function ReaderPage({ book, notify, onPageCount }) {
   const setLitoLoading = useContext(LitoLoadingContext);
   const [searchParams] = useSearchParams();
@@ -1755,14 +1833,26 @@ function ReaderPage({ book, notify, onPageCount }) {
   const [pageCount, setPageCount] = useState(Number(book.page_count) || 0);
   const [note, setNote] = useState('');
   const [selectedText, setSelectedText] = useState('');
+  const [selectedPage, setSelectedPage] = useState(initialPage);
   const [saved, setSaved] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(true);
   const [pdfError, setPdfError] = useState('');
   const [pdfDocument, setPdfDocument] = useState(null);
-  const [rendering, setRendering] = useState(false);
-  const canvasRef = useRef(null);
-  const textLayerRef = useRef(null);
-  const renderTaskRef = useRef(null);
+  const [preferences, setPreferences] = useState({ fontSize: 'medium', readingTheme: 'light', defaultReadingMode: 'scroll' });
+  const [preferencesLoading, setPreferencesLoading] = useState(true);
+  const [zoomOverride, setZoomOverride] = useState(null);
+  const scrollContainerRef = useRef(null);
+  const pageElementsRef = useRef(new Map());
+
+  useEffect(() => {
+    let active = true;
+    api('/profile').then(data => {
+      if (active && data.preferences) setPreferences(data.preferences);
+    }).catch(error => {
+      if (active) console.warn('Could not load reading preferences:', error.message);
+    }).finally(() => { if (active) setPreferencesLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1782,6 +1872,7 @@ function ReaderPage({ book, notify, onPageCount }) {
         const correctedPage = Math.min(Math.max(1, initialPage), doc.numPages);
         setPage(correctedPage);
         setPageInput(String(correctedPage));
+        setSelectedPage(correctedPage);
         if (Number(book.page_count) !== doc.numPages) {
           try {
             await api(`/books/${book.id}/page-count`, { method: 'PATCH', body: JSON.stringify({ pageCount: doc.numPages }) });
@@ -1793,67 +1884,41 @@ function ReaderPage({ book, notify, onPageCount }) {
         }
       })
       .catch(error => { if (active) setPdfError(error.message || 'Could not read this PDF.'); })
-      .finally(() => {
-        if (active) setPdfLoading(false);
-        setLitoLoading('reader-pdf', false);
-      });
-    return () => {
-      active = false;
-      setLitoLoading('reader-pdf', false);
-      if (renderTaskRef.current) renderTaskRef.current.cancel();
-      if (loadedDocument) loadedDocument.destroy();
-    };
+      .finally(() => { if (active) setPdfLoading(false); setLitoLoading('reader-pdf', false); });
+    return () => { active = false; setLitoLoading('reader-pdf', false); if (loadedDocument) loadedDocument.destroy(); };
   }, [book.id]);
 
+  const zoom = zoomOverride ?? ({ small: 0.9, medium: 1, large: 1.12 }[preferences.fontSize] || 1);
+  const isScrollMode = preferences.defaultReadingMode === 'scroll';
+
   useEffect(() => {
-    let cancelled = false;
-    async function renderCurrentPage() {
-      if (!pdfDocument || !canvasRef.current || !textLayerRef.current) return;
-      setRendering(true);
-      try {
-        if (renderTaskRef.current) {
-          try { renderTaskRef.current.cancel(); } catch { /* previous render may have completed */ }
-        }
-        const pdfPage = await pdfDocument.getPage(page);
-        if (cancelled) return;
-        const canvas = canvasRef.current;
-        const textLayerElement = textLayerRef.current;
-        const context = canvas.getContext('2d');
-        const baseViewport = pdfPage.getViewport({ scale: 1 });
-        const pageFrame = canvas.closest('.litrova-pdf-page');
-        const availableWidth = Math.max(240, (pageFrame?.clientWidth || 900) - 26);
-        const maxWidth = Math.min(850, availableWidth);
-        const scale = Math.min(maxWidth / baseViewport.width, 1.8);
-        const viewport = pdfPage.getViewport({ scale });
-        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    if (!isScrollMode || !pdfDocument) return;
+    const target = pageElementsRef.current.get(initialPage);
+    if (target) target.scrollIntoView({ block: 'start' });
+  }, [isScrollMode, pdfDocument, initialPage]);
 
-        canvas.width = Math.floor(viewport.width * pixelRatio);
-        canvas.height = Math.floor(viewport.height * pixelRatio);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
-        canvas.style.height = `${Math.floor(viewport.height)}px`;
-        textLayerElement.replaceChildren();
-        textLayerElement.style.width = `${Math.floor(viewport.width)}px`;
-        textLayerElement.style.height = `${Math.floor(viewport.height)}px`;
-        textLayerElement.style.setProperty('--scale-factor', String(scale));
-
-        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-        renderTaskRef.current = pdfPage.render({ canvasContext: context, viewport });
-        await renderTaskRef.current.promise;
-        if (cancelled) return;
-
-        const textContent = await pdfPage.getTextContent();
-        if (cancelled) return;
-        const textLayer = new TextLayer({ textContentSource: textContent, container: textLayerElement, viewport });
-        await textLayer.render();
-      } catch (error) {
-        if (error?.name !== 'RenderingCancelledException' && !cancelled) setPdfError(error.message || 'Could not render this page.');
-      } finally {
-        if (!cancelled) setRendering(false);
+  useEffect(() => {
+    if (!isScrollMode || !pdfDocument) return;
+    const node = scrollContainerRef.current;
+    if (!node) return;
+    const updateCurrentPage = () => {
+      const containerTop = node.getBoundingClientRect().top;
+      let nearestPage = page;
+      let nearestDistance = Infinity;
+      pageElementsRef.current.forEach((element, number) => {
+        if (!element) return;
+        const distance = Math.abs(element.getBoundingClientRect().top - containerTop - 12);
+        if (distance < nearestDistance) { nearestDistance = distance; nearestPage = number; }
+      });
+      if (nearestPage !== page) {
+        setPage(nearestPage);
+        setPageInput(String(nearestPage));
       }
-    }
-    renderCurrentPage();
-    return () => { cancelled = true; if (renderTaskRef.current) renderTaskRef.current.cancel(); };
-  }, [pdfDocument, page]);
+    };
+    node.addEventListener('scroll', updateCurrentPage, { passive: true });
+    updateCurrentPage();
+    return () => node.removeEventListener('scroll', updateCurrentPage);
+  }, [isScrollMode, pdfDocument, pageCount]);
 
   useEffect(() => {
     try {
@@ -1862,76 +1927,63 @@ function ReaderPage({ book, notify, onPageCount }) {
     } catch { setSaved(false); }
   }, [book.id, page]);
 
-  useEffect(() => {
-    setSelectedText('');
-    setNote('');
-    window.getSelection()?.removeAllRanges();
-  }, [page]);
+  useEffect(() => { setSelectedText(''); setNote(''); setSelectedPage(page); window.getSelection()?.removeAllRanges(); }, [page]);
 
-  function captureSelection() {
+  function registerPage(number, node) {
+    if (node) pageElementsRef.current.set(number, node);
+    else pageElementsRef.current.delete(number);
+  }
+
+  function captureSelection(event) {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || !selection.rangeCount) return;
-
+    const pageNode = event?.currentTarget;
+    const pageNumber = Number(pageNode?.dataset?.page) || page;
     const range = selection.getRangeAt(0);
-    const textLayer = textLayerRef.current;
-    const anchorInsideLayer = textLayer?.contains(selection.anchorNode);
-    const focusInsideLayer = textLayer?.contains(selection.focusNode);
-    const rangeInsideLayer = textLayer?.contains(range.commonAncestorContainer);
-    if (!anchorInsideLayer && !focusInsideLayer && !rangeInsideLayer) return;
-
-    // PDF text is often split into many positioned spans. Normalize only
-    // repeated spacing so the saved passage reads naturally in Notes.
-    const text = selection.toString()
-      .replace(/\u00a0/g, ' ')
-      .replace(/[ \t]+\n/g, '\n')
-      .trim();
-    if (text) setSelectedText(text);
+    if (!pageNode?.contains(selection.anchorNode) && !pageNode?.contains(selection.focusNode) && !pageNode?.contains(range.commonAncestorContainer)) return;
+    const text = selection.toString().replace(/\u00a0/g, ' ').replace(/[ \t]+\n/g, '\n').trim();
+    if (text) { setSelectedText(text); setSelectedPage(pageNumber); }
   }
 
   function goToPage(value) {
     const requested = Number.parseInt(String(value), 10);
     if (!Number.isInteger(requested) || requested < 1 || requested > pageCount) {
       notify(`Enter a page number between 1 and ${pageCount || 'the available pages'}.`);
-      setPageInput(String(page));
-      return;
+      setPageInput(String(page)); return;
     }
-    setPage(requested);
-    setPageInput(String(requested));
+    setPage(requested); setPageInput(String(requested));
+    if (isScrollMode) pageElementsRef.current.get(requested)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function toggleBookmark() {
     let current = [];
     try { current = JSON.parse(localStorage.getItem('litrova_bookmarks') || '[]'); } catch { /* reset malformed local data */ }
     const exists = current.some(item => String(item.bookId) === String(book.id) && Number(item.page) === page);
-    const next = exists
-      ? current.filter(item => !(String(item.bookId) === String(book.id) && Number(item.page) === page))
-      : [{ bookId: book.id, bookTitle: book.title, page, createdAt: new Date().toISOString() }, ...current];
-    localStorage.setItem('litrova_bookmarks', JSON.stringify(next));
-    setSaved(!exists);
-    notify(exists ? 'Bookmark removed.' : `Page ${page} bookmarked.`);
+    const next = exists ? current.filter(item => !(String(item.bookId) === String(book.id) && Number(item.page) === page)) : [{ bookId: book.id, bookTitle: book.title, page, createdAt: new Date().toISOString() }, ...current];
+    localStorage.setItem('litrova_bookmarks', JSON.stringify(next)); setSaved(!exists); notify(exists ? 'Bookmark removed.' : `Page ${page} bookmarked.`);
   }
 
   function saveNote() {
-    const cleanNote = note.trim();
-    const cleanSelection = selectedText.trim();
+    const cleanNote = note.trim(); const cleanSelection = selectedText.trim();
     if (!cleanNote && !cleanSelection) return;
     let old = [];
     try { old = JSON.parse(localStorage.getItem('litrova_notes') || '[]'); } catch { /* reset malformed local data */ }
-    localStorage.setItem('litrova_notes', JSON.stringify([
-      { id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, bookId: book.id, bookTitle: book.title, page, selectedText: cleanSelection, note: cleanNote, createdAt: new Date().toISOString() },
-      ...old
-    ]));
-    window.dispatchEvent(new Event('litrova-notes-updated'));
-    setSelectedText('');
-    setNote('');
-    window.getSelection()?.removeAllRanges();
-    notify('Passage and note saved to My Workspace.');
+    localStorage.setItem('litrova_notes', JSON.stringify([{ id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, bookId: book.id, bookTitle: book.title, page: selectedPage || page, selectedText: cleanSelection, note: cleanNote, createdAt: new Date().toISOString() }, ...old]));
+    window.dispatchEvent(new Event('litrova-notes-updated')); setSelectedText(''); setNote(''); window.getSelection()?.removeAllRanges(); notify('Passage and note saved to My Workspace.');
   }
 
-  return <div className="reader-workspace">
+  function changeZoom(direction) { setZoomOverride(current => Math.max(0.75, Math.min(1.4, (current ?? zoom) + direction))); }
+  function renderPdfPages() {
+    const pageNumbers = isScrollMode ? Array.from({ length: pageCount }, (_, index) => index + 1) : [page];
+    return pageNumbers.map(number => <PdfDocumentPage key={`${book.id}-${number}`} pdfDocument={pdfDocument} pageNumber={number} zoom={zoom} readerTheme={preferences.readingTheme} registerPage={registerPage} onSelection={captureSelection}/>);
+  }
+
+  return <div className={`reader-workspace reader-mode-${preferences.defaultReadingMode}`}>
     <div className="reader-toolbar">
-      <div><span className="eyebrow">READING ROOM</span><b>{book.title}</b><small className="reader-status">{pdfLoading ? 'Opening your PDF…' : pdfError ? 'PDF unavailable' : `${pageCount} pages · Page ${page} of ${pageCount}`}</small></div>
+      <div><span className="eyebrow">READING ROOM</span><b>{book.title}</b><small className="reader-status">{pdfLoading ? 'Opening your PDF…' : pdfError ? 'PDF unavailable' : `${pageCount} pages · Page ${page} of ${pageCount}`}{preferencesLoading ? ' · Loading preferences…' : ''}</small></div>
       <div className="reader-tools">
+        <button className="icon-btn bordered" title="Decrease reading zoom" onClick={() => changeZoom(-0.08)}>A−</button>
+        <button className="icon-btn bordered" title="Increase reading zoom" onClick={() => changeZoom(0.08)}>A+</button>
         <button className={`icon-btn bordered ${saved ? 'is-saved' : ''}`} title={saved ? 'Remove bookmark' : 'Bookmark page'} onClick={toggleBookmark}><Bookmark size={17} fill={saved ? 'currentColor' : 'none'}/></button>
         <button className="icon-btn bordered" title="Download original PDF" onClick={async()=>{try{const blob=await fetchFile(`/books/${book.id}/file`);const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=book.original_file_name||`${book.title}.pdf`;link.click();URL.revokeObjectURL(url);}catch(error){notify(error.message);}}}><Download size={17}/></button>
       </div>
@@ -1939,48 +1991,42 @@ function ReaderPage({ book, notify, onPageCount }) {
 
     <div className="reader-layout">
       <aside className="reader-toc">
-        <span className="eyebrow">CONTENTS</span>
-        <b>Document navigation</b>
-        <p>Move through your book one page at a time.</p>
-        <div className="reader-page-jump">
-          <label htmlFor="reader-page-input">Go to page</label>
+        <span className="eyebrow">CONTENTS</span><b>Document navigation</b>
+        <p>{isScrollMode ? 'Scroll through the complete book.' : 'Move through your book one page at a time.'}</p>
+        <div className="reader-page-jump"><label htmlFor="reader-page-input">Go to page</label>
           <form onSubmit={event => { event.preventDefault(); goToPage(pageInput); }}>
             <input id="reader-page-input" type="number" inputMode="numeric" min="1" max={pageCount || undefined} step="1" value={pageInput} onChange={event => setPageInput(event.target.value)} disabled={pdfLoading || !!pdfError}/>
             <button className="button-solid" type="submit" disabled={pdfLoading || !!pdfError}>Go</button>
           </form>
         </div>
         <div className="toc-placeholder"><BookOpen size={16}/>{pageCount ? `${pageCount} pages in this document` : 'Reading PDF details…'}</div>
+        <div className="reader-preference-summary"><small>YOUR READING SETUP</small><span>{preferences.fontSize} text · {preferences.readingTheme} theme</span><span>{isScrollMode ? 'Continuous scroll' : 'Paged reading'}</span></div>
       </aside>
 
       <section className="reader-page-area">
-        <div className="litrova-pdf-page">
-          {pdfLoading && <div className="pdf-viewer-state"><LatticeLoader label="Opening your book" color="#69765d" cellSize={6} fontSize={12} showTimer={false}/></div>}
-          {!pdfLoading && pdfError && <div className="pdf-viewer-state pdf-viewer-error"><AlertCircle size={25}/><h3>Could not open this PDF</h3><p>{pdfError}</p><button className="button-outline" onClick={()=>window.location.reload()}><RefreshCw size={15}/> Try again</button></div>}
-          {!pdfLoading && !pdfError && <div className="litrova-pdf-document" onMouseUp={captureSelection} onKeyUp={captureSelection}>
-            <canvas ref={canvasRef} className="litrova-pdf-canvas" aria-label={`Page ${page} of ${pageCount}`}/>
-            <div ref={textLayerRef} className="litrova-pdf-text-layer"/>
-          </div>}
-          {rendering && <span className="pdf-rendering-indicator">Rendering page…</span>}
-        </div>
-        <div className="page-controls">
+        {pdfLoading && <div className="litrova-pdf-page"><div className="pdf-viewer-state"><LatticeLoader label="Opening your book" color="#69765d" cellSize={6} fontSize={12} showTimer={false}/></div></div>}
+        {!pdfLoading && pdfError && <div className="litrova-pdf-page"><div className="pdf-viewer-state pdf-viewer-error"><AlertCircle size={25}/><h3>Could not open this PDF</h3><p>{pdfError}</p><button className="button-outline" onClick={()=>window.location.reload()}><RefreshCw size={15}/> Try again</button></div></div>}
+        {!pdfLoading && !pdfError && pdfDocument && <div ref={scrollContainerRef} className={`reader-pages-container ${isScrollMode ? 'is-scroll-mode' : 'is-paged-mode'}`}>
+          {renderPdfPages()}
+        </div>}
+        {!isScrollMode && <div className="page-controls">
           <button className="button-outline" disabled={page <= 1 || pdfLoading || !!pdfError} onClick={() => goToPage(page - 1)}>← Previous</button>
           <span>Page <b>{page}</b> of <b>{pageCount || '—'}</b></span>
           <button className="button-outline" disabled={page >= pageCount || pdfLoading || !!pdfError} onClick={() => goToPage(page + 1)}>Next page →</button>
-        </div>
+        </div>}
+        {isScrollMode && <div className="reader-scroll-hint">Continuous reading · Scroll to move through pages</div>}
       </section>
 
       <aside className="reader-notes">
-        <span className="eyebrow">YOUR NOTES</span>
-        <b>Keep a thought</b>
-        {selectedText && <div className="selected-passage"><div><Quote size={14}/> SELECTED PASSAGE</div><p>{selectedText}</p><button type="button" className="clear-selection" onClick={()=>setSelectedText('')}>Clear passage</button></div>}
-        <textarea placeholder={`Write a note about page ${page}...`} value={note} onChange={event => setNote(event.target.value)}/>
+        <span className="eyebrow">YOUR NOTES</span><b>Keep a thought</b>
+        {selectedText && <div className="selected-passage"><div><Quote size={14}/> SELECTED PASSAGE · PAGE {selectedPage}</div><p>{selectedText}</p><button type="button" className="clear-selection" onClick={()=>setSelectedText('')}>Clear passage</button></div>}
+        <textarea placeholder={`Write a note about page ${selectedPage || page}...`} value={note} onChange={event => setNote(event.target.value)}/>
         <button className="button-solid" onClick={saveNote} disabled={!note.trim() && !selectedText.trim()}>Save to My Workspace</button>
         <p>Select text in the PDF, then add your own thought. Both are saved together.</p>
       </aside>
     </div>
   </div>;
 }
-
 
 function IntelligencePage({ book, notify }) {
   const litoRef = useContext(LitoContext);
@@ -3042,7 +3088,152 @@ function WorkspacePage({ books }) {
 }
 
 
-function SettingsPage({ user, theme, setTheme }) { const [tab,setTab]=useState('profile');return <div className="page-stack"><PageIntro eyebrow="YOUR ACCOUNT" title={<>Make this space<br/><em>your own.</em></>} description="Manage your profile and reading preferences."/><div className="settings-layout"><nav>{[{k:'profile',t:'Profile',i:UserRound},{k:'appearance',t:'Appearance',i:Sun},{k:'preferences',t:'Preferences',i:SlidersHorizontal},{k:'account',t:'Account',i:Settings}].map(x=><button className={tab===x.k?'active':''} key={x.k} onClick={()=>setTab(x.k)}><x.i size={17}/>{x.t}</button>)}</nav><section className="settings-panel"><span className="eyebrow">{tab.toUpperCase()}</span>{tab==='profile'?<><h2>Profile details</h2><div className="profile-detail"><span className="avatar large">{user.name?.[0]?.toUpperCase()||'L'}</span><div><b>{user.name||'Reader'}</b><small>{user.email}</small></div></div><p className="muted">Your account details are managed securely by Litrova.</p></>:tab==='appearance'?<><h2>Appearance</h2><p>Choose the reading environment that feels right.</p><div className="theme-options"><button className={theme==='light'?'selected':''} onClick={()=>setTheme('light')}><Sun size={19}/> Warm light</button><button className={theme==='dark'?'selected':''} onClick={()=>setTheme('dark')}><Moon size={19}/> Dark mode</button></div></>:<><h2>{tab==='preferences'?'Reading preferences':'Account settings'}</h2><p className="muted">More controls will be added as the account and reading features are implemented.</p><div className="notice-line"><AlertCircle size={16}/> This section is part of the UI foundation; settings sync is not connected yet.</div></>}</section></div></div>; }
+
+function UserAvatar({ user, className = 'avatar' }) {
+  const [src, setSrc] = useState(null);
+  useEffect(() => {
+    let active = true;
+    let objectUrl = null;
+    const avatarUrl = user?.avatarUrl;
+    if (!avatarUrl) { setSrc(null); return; }
+    if (/^https:\/\//i.test(avatarUrl)) { setSrc(avatarUrl); return; }
+    fetchFile(avatarUrl).then(blob => {
+      objectUrl = URL.createObjectURL(blob);
+      if (active) setSrc(objectUrl);
+    }).catch(() => { if (active) setSrc(null); });
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [user?.avatarUrl]);
+  return <span className={`${className} user-avatar`}>
+    {src ? <img src={src} alt="" /> : (user?.name?.[0]?.toUpperCase() || 'L')}
+  </span>;
+}
+
+function SettingsPage({ user, theme, setTheme, onUserUpdate, onLogout, notify }) {
+  const [tab, setTab] = useState('profile');
+  const [profile, setProfile] = useState({ name: user?.name || '', email: user?.email || '' });
+  const [preferences, setPreferences] = useState({ fontSize: 'medium', readingTheme: 'light', defaultReadingMode: 'scroll' });
+  const [authProvider, setAuthProvider] = useState(user?.authProvider || 'password');
+  const [avatarType, setAvatarType] = useState(user?.avatarType || 'default');
+  const [busy, setBusy] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [avatarVersion, setAvatarVersion] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    api('/profile').then(data => {
+      if (!active) return;
+      setProfile({ name: data.user.name || '', email: data.user.email || '' });
+      setAuthProvider(data.user.authProvider || 'password');
+      setAvatarType(data.user.avatarType || 'default');
+      onUserUpdate({ ...user, ...data.user });
+      setPreferences(data.preferences || { fontSize: 'medium', readingTheme: 'light', defaultReadingMode: 'scroll' });
+    }).catch(error => notify(error.message));
+    return () => { active = false; };
+  }, []);
+
+  const currentUser = { ...user, ...profile, avatarType, avatarUrl: avatarType === 'google' ? user?.googlePhotoUrl || user?.avatarUrl : avatarType === 'custom' ? `/profile/avatar?v=${avatarVersion}` : null };
+
+  async function saveProfile(e) {
+    e.preventDefault(); setBusy(true);
+    try {
+      const data = await api('/profile', { method: 'PATCH', body: JSON.stringify(profile) });
+      onUserUpdate({ ...user, ...data.user, avatarType, avatarUrl: currentUser.avatarUrl });
+      notify(data.message || 'Profile updated.');
+    } catch (error) { notify(error.message); }
+    finally { setBusy(false); }
+  }
+  async function uploadAvatar(e) {
+    const file = e.target.files?.[0]; if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { notify('Photo must be 2 MB or smaller.'); e.target.value = ''; return; }
+    const formData = new FormData(); formData.append('file', file);
+    setBusy(true);
+    try {
+      const data = await uploadFile('/profile/avatar', formData);
+      setAvatarType(data.avatarType || 'custom'); setAvatarVersion(v => v + 1);
+      onUserUpdate({ ...user, ...profile, avatarType: 'custom', avatarUrl: `/profile/avatar?v=${Date.now()}` });
+      notify(data.message || 'Profile photo updated.');
+    } catch (error) { notify(error.message); }
+    finally { setBusy(false); e.target.value = ''; }
+  }
+  async function removeAvatar() {
+    setBusy(true);
+    try {
+      const data = await api('/profile/avatar', { method: 'DELETE' });
+      setAvatarType('default'); setAvatarVersion(v => v + 1);
+      onUserUpdate({ ...user, ...profile, avatarType: 'default', avatarUrl: null });
+      notify(data.message || 'Profile photo removed.');
+    } catch (error) { notify(error.message); }
+    finally { setBusy(false); }
+  }
+  async function savePreferences(e) {
+    e.preventDefault(); setBusy(true);
+    try {
+      const data = await api('/profile/preferences', { method: 'PUT', body: JSON.stringify(preferences) });
+      setPreferences(data.preferences); notify(data.message || 'Preferences saved.');
+    } catch (error) { notify(error.message); }
+    finally { setBusy(false); }
+  }
+  async function changePassword(e) {
+    e.preventDefault(); setBusy(true);
+    try {
+      const data = await api('/profile/password', { method: 'PATCH', body: JSON.stringify({ currentPassword, newPassword }) });
+      setCurrentPassword(''); setNewPassword(''); notify(data.message || 'Password changed.');
+    } catch (error) { notify(error.message); }
+    finally { setBusy(false); }
+  }
+  const field = (label, value, onChange, props = {}) => <label className="settings-field">{label}<input value={value} onChange={e => onChange(e.target.value)} {...props}/></label>;
+
+  return <div className="page-stack">
+    <PageIntro eyebrow="YOUR ACCOUNT" title={<>Make this space<br/><em>your own.</em></>} description="Manage your profile and reading preferences."/>
+    <div className="settings-layout">
+      <nav>{[{k:'profile',t:'Profile',i:UserRound},{k:'appearance',t:'Appearance',i:Sun},{k:'preferences',t:'Preferences',i:SlidersHorizontal},{k:'account',t:'Account',i:Settings}].map(x=><button className={tab===x.k?'active':''} key={x.k} onClick={()=>setTab(x.k)}><x.i size={17}/>{x.t}</button>)}</nav>
+      <section className="settings-panel">
+        <span className="eyebrow">{tab.toUpperCase()}</span>
+        {tab === 'profile' && <>
+          <h2>Profile details</h2>
+          <div className="settings-avatar-row">
+            <UserAvatar user={currentUser} className="avatar settings-avatar"/>
+            <div><b>{profile.name || 'Reader'}</b><small>{authProvider === 'google' ? 'Google account photo' : avatarType === 'custom' ? 'Your profile photo' : 'No profile photo added'}</small></div>
+            {authProvider !== 'google' && <div className="avatar-actions">
+              <label className="button-outline upload-avatar-button">{busy ? 'Please wait…' : 'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadAvatar} disabled={busy}/></label>
+              {avatarType === 'custom' && <button className="text-action" type="button" onClick={removeAvatar} disabled={busy}>Remove</button>}
+            </div>}
+          </div>
+          {authProvider === 'google' && <p className="settings-hint">Your Google profile photo is managed by Google and cannot be changed here.</p>}
+          <form className="settings-form" onSubmit={saveProfile}>
+            {field('Full name', profile.name, value => setProfile(p => ({...p, name:value})), { required:true, minLength:2, maxLength:80 })}
+            {field('Email address', profile.email, value => setProfile(p => ({...p, email:value})), { required:true, type:'email', maxLength:254 })}
+            <button className="button-solid" disabled={busy}>Save profile changes</button>
+          </form>
+        </>}
+        {tab === 'appearance' && <>
+          <h2>Appearance</h2><p>Choose the reading environment that feels right.</p>
+          <div className="theme-options"><button className={theme==='light'?'selected':''} onClick={()=>setTheme('light')}><Sun size={19}/> Warm light</button><button className={theme==='dark'?'selected':''} onClick={()=>setTheme('dark')}><Moon size={19}/> Dark mode</button></div>
+        </>}
+        {tab === 'preferences' && <>
+          <h2>Reading preferences</h2><p>Set the defaults for your reading experience.</p>
+          <form className="settings-form" onSubmit={savePreferences}>
+            <label className="settings-field">Reading text size<select value={preferences.fontSize} onChange={e=>setPreferences(p=>({...p,fontSize:e.target.value}))}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+            <label className="settings-field">Reading theme<select value={preferences.readingTheme} onChange={e=>setPreferences(p=>({...p,readingTheme:e.target.value}))}><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Dark</option></select></label>
+            <label className="settings-field">Default reading mode<select value={preferences.defaultReadingMode} onChange={e=>setPreferences(p=>({...p,defaultReadingMode:e.target.value}))}><option value="scroll">Continuous scroll</option><option value="paged">Paged reading</option></select></label>
+            <button className="button-solid" disabled={busy}>Save preferences</button>
+          </form>
+        </>}
+        {tab === 'account' && <>
+          <h2>Security & account</h2>
+          {authProvider === 'google' ? <div className="notice-line"><AlertCircle size={16}/> This account uses Google sign-in. Password changes are managed by Google.</div> :
+            <form className="settings-form" onSubmit={changePassword}>
+              {field('Current password', currentPassword, setCurrentPassword, {type:'password', required:true, autoComplete:'current-password'})}
+              {field('New password', newPassword, setNewPassword, {type:'password', required:true, minLength:8, maxLength:128, autoComplete:'new-password'})}
+              <button className="button-solid" disabled={busy}>Change password</button>
+            </form>}
+          <div className="settings-account-actions"><button className="button-outline" onClick={onLogout}><LogOut size={15}/> Sign out</button></div>
+        </>}
+      </section>
+    </div>
+  </div>;
+}
 
 
 

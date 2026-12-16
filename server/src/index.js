@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { pool } from './config/db.js';
 import authRoutes from './routes/auth.js';
+import profileRoutes from './routes/profile.js';
 import bookRoutes from './routes/books.js';
 import chatRoutes from './routes/chat.js';
 import { requireAuth } from './middleware/auth.js';
@@ -28,6 +29,7 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/profile', requireAuth, profileRoutes);
 app.use('/api/books', requireAuth, bookRoutes);
 app.use('/api/chat', requireAuth, chatRoutes);
 
@@ -41,7 +43,6 @@ app.use((error, _req, res, _next) => {
 
 async function start() {
   try {
-    // Recover interrupted book processing jobs.
     await pool.query(`
       UPDATE books
          SET status = 'failed',
@@ -51,7 +52,6 @@ async function start() {
        WHERE status = 'processing'
     `);
 
-    // Recover ready books that don't yet have a character extraction job.
     await pool.query(`
       INSERT INTO character_extraction_jobs (book_id, status)
       SELECT b.id, 'queued'
@@ -64,12 +64,10 @@ async function start() {
          )
       ON CONFLICT (book_id) DO NOTHING
     `);
-
   } catch (error) {
     console.error('Could not reconcile startup jobs:', error.message);
   }
 
-  // Start the character extraction worker.
   try {
     await startCharacterWorker();
   } catch (error) {
