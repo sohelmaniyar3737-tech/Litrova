@@ -56,6 +56,7 @@ import LatticeLoader from './components/LatticeLoader';
 import Stepper, { Step } from './components/Stepper';
 import PillNav from './components/PillNav';
 import Mascot from './components/mascot/Mascot';
+import Aurora from './components/Aurora';
 
 
 const LitoContext = createContext(null);
@@ -405,18 +406,37 @@ function Brand({ small = false }) { return <Link to="/dashboard" className={`bra
 
 
 
+
+
 function Landing({ onStart }) {
   return (
     <main className="landing-page">
+
+      {/* FULL PAGE LIGHT RAYS BACKGROUND */}
+      <div className="landing-rays-bg" aria-hidden="true">
+        <LightRays
+          className="landing-rays"
+          raysOrigin="center"
+          raysColor="#a9b99a"
+          raysSpeed={0.08}
+          lightSpread={0.5}
+          rayLength={1.6}
+          followMouse={true}
+          noiseAmount={0.018}
+          distortion={0.008}
+        />
+      </div>
+
+      {/* NAVIGATION */}
       <nav className="landing-nav wrap" id="top">
         <PillNav
           logo={
-  <img
-    src="/litrova-logo.jpeg"
-    alt="Litrova"
-    className="landing-logo-image"
-  />
-}
+            <img
+              src="/litrova-logo.jpeg"
+              alt="Litrova"
+              className="landing-logo-image"
+            />
+          }
           logoHref="#top"
           items={[
             { label: 'Experience', href: '#experience' },
@@ -441,6 +461,7 @@ function Landing({ onStart }) {
 
       {/* HERO SECTION */}
       <section className="landing-hero wrap">
+
         <div className="hero-copy">
           <div className="eyebrow">
             <span /> A NEW WAY TO EXPERIENCE BOOKS
@@ -478,19 +499,11 @@ function Landing({ onStart }) {
           </div>
         </div>
 
-        <div className="hero-visual" aria-label="Litrova book illustration">
-          <LightRays
-            className="hero-rays"
-            raysColor="#879477"
-            raysSpeed={0.35}
-            lightSpread={0.7}
-            rayLength={1.4}
-            followMouse={false}
-            noiseAmount={0.025}
-            distortion={0.015}
-            lightMode
-          />
-
+        {/* HERO BOOK ILLUSTRATION */}
+        <div
+          className="hero-visual"
+          aria-label="Litrova book illustration"
+        >
           <div className="visual-halo halo-a" />
           <div className="visual-halo halo-b" />
 
@@ -500,13 +513,16 @@ function Landing({ onStart }) {
 
           <div className="hero-book">
             <div className="hero-book-spine" />
+
             <div className="hero-book-cover">
               <span className="cover-symbol">L.</span>
+
               <span className="cover-heading">
                 The art<br />
                 of being<br />
                 <i>human.</i>
               </span>
+
               <span className="cover-caption">
                 A LITROVA READING EXPERIENCE
               </span>
@@ -523,7 +539,7 @@ function Landing({ onStart }) {
         </div>
       </section>
 
-      {/* OUR APPROACH — SEPARATE SECTION */}
+      {/* OUR APPROACH */}
       <section className="landing-section wrap" id="principles">
         <div className="section-heading">
           <span className="eyebrow">OUR APPROACH</span>
@@ -607,6 +623,7 @@ function Landing({ onStart }) {
       <section className="landing-cta wrap" id="how">
         <div>
           <span className="eyebrow">YOUR NEXT CHAPTER</span>
+
           <h2>
             A library that<br />
             <em>talks back.</em>
@@ -625,11 +642,13 @@ function Landing({ onStart }) {
         </button>
       </section>
 
+      {/* FOOTER */}
       <footer className="landing-footer wrap">
         <Brand />
         <span>Where Books Come Alive.</span>
         <span>© 2026 Litrova</span>
       </footer>
+
     </main>
   );
 }
