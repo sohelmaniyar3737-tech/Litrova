@@ -2769,3 +2769,125 @@ button:disabled,
 }
 
 
+
+
+
+/* ==========================================
+   LITROVA — AUTH DIAGONAL LINES BACKGROUND
+   Pure CSS | No WebGL | No LightRays
+   ========================================== */
+
+.auth-screen.litrova-lines-bg {
+  --lines-base: #151c14;
+--lines-color: 169, 185, 154;
+
+--lines-opacity: 0.034;
+--lines-period: 50px;
+--lines-angle: 70deg;
+
+--lines-glow: 0.045;
+--lines-glow-edge: 0.020;
+
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--lines-base) !important;
+}
+
+/* Fine diagonal lines */
+.auth-screen.litrova-lines-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+
+  background-image:
+
+    repeating-linear-gradient(
+      var(--lines-angle),
+      rgba(var(--lines-color), 0) 0,
+      rgba(var(--lines-color), var(--lines-opacity))
+        calc(var(--lines-period) * .5),
+      rgba(var(--lines-color), 0)
+        var(--lines-period)
+    ),
+
+    repeating-linear-gradient(
+      calc(var(--lines-angle) - 5deg),
+      rgba(var(--lines-color), 0) 0,
+      rgba(var(--lines-color), .012)
+        calc(var(--lines-period) * .62),  
+      rgba(var(--lines-color), 0)
+        calc(var(--lines-period) * 1.24)
+    ),
+
+    repeating-linear-gradient(
+      calc(var(--lines-angle) + 4deg),
+      rgba(var(--lines-color), 0) 0,
+      rgba(var(--lines-color), .009)
+        calc(var(--lines-period) * .43),
+      rgba(var(--lines-color), 0)
+        calc(var(--lines-period) * .86)
+    );
+}
+
+
+/* Layer 2: Full-background ambient olive glow */
+.litrova-lines-bg::after {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  z-index: 0;
+  pointer-events: none;
+
+  background:
+    /* Overall soft illumination */
+    linear-gradient(
+      135deg,
+      rgba(169, 185, 154, 0.055) 0%,
+      rgba(169, 185, 154, 0.085) 50%,
+      rgba(169, 185, 154, 0.045) 100%
+    ),
+
+    /* Upper-left ambient glow */
+    radial-gradient(
+      ellipse 90% 100% at 10% 10%,
+      rgba(169, 185, 154, 0.075) 0%,
+      transparent 75%
+    ),
+
+    /* Upper-right ambient glow */
+    radial-gradient(
+      ellipse 90% 100% at 90% 15%,
+      rgba(169, 185, 154, 0.065) 0%,
+      transparent 75%
+    ),
+
+    /* Bottom ambient glow */
+    radial-gradient(
+      ellipse 110% 100% at 50% 100%,
+      rgba(169, 185, 154, 0.07) 0%,
+      transparent 80%
+    );
+
+  filter: blur(22px);
+}
+
+/* Keep all login content above background */
+.auth-screen.litrova-lines-bg > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Prevent dark-theme overrides */
+[data-theme="dark"] .auth-screen.litrova-lines-bg,
+.auth-screen.litrova-lines-bg .auth-main,
+.auth-screen.litrova-lines-bg .auth-card {
+  background-color: transparent !important;
+}
+
+.auth-screen.litrova-lines-bg .auth-main {
+  border-color: transparent;
+}

@@ -892,16 +892,16 @@ onSuccess(data);
 
   return (
    <motion.main
-  className="auth-screen"
+  className="auth-screen litrova-lines-bg"
   initial={{ x: 0 }}
   animate={{ x: isExiting ? '-100%' : 0 }}
+  
   transition={{
     duration: 0.65,
     ease: [0.76, 0, 0.24, 1]
   }}
   style={{ willChange: isExiting ? 'transform' : 'auto' }}
 >
-  
 
       <section className="auth-main">
         <Link to="/" className="quiet-link">← Back to home</Link>
