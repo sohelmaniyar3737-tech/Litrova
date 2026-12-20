@@ -1174,7 +1174,19 @@ const [litoLoadingTasks, setLitoLoadingTasks] = useState({});
     }}
   >
 
-    <LightRays className="app-shell-rays" raysOrigin="top-center" raysColor="#a9b99a" raysSpeed={0.18} lightSpread={0.8} rayLength={1.6} followMouse={false} noiseAmount={0.018} distortion={0.008} />
+    
+<LightRays
+  className="app-shell-rays"
+  raysOrigin="top-center"
+  raysColor="#a9b99a"
+  raysSpeed={0.08}
+  lightSpread={0.5}
+  rayLength={1.6}
+  followMouse={true}
+  noiseAmount={0.018}
+  distortion={0.008}
+/>
+
 
     <aside className={`app-sidebar ${mobileOpen ? 'mobile-open' : ''}`} aria-label="Main sidebar">
       <div className="sidebar-top">
@@ -1413,7 +1425,43 @@ function Dashboard({ user, books, loading, onLitoMood }) {
 
 
 
-    <section className="dashboard-lower"><div className="quiet-panel"><span className="eyebrow">A THOUGHT TO KEEP</span><h3>Reading is not just about finding answers. It's about discovering better questions.</h3><p>Keep a note, follow an idea, or ask Litrova to look closer.</p></div><div className="quick-panel"><span className="eyebrow">QUICK ACCESS</span><Link to="/library"><UploadCloud size={17}/> Upload a new book <ArrowUpRight size={15}/></Link><Link to="/workspace"><NotebookTabs size={17}/> Open saved knowledge <ArrowUpRight size={15}/></Link><Link to="/settings"><Settings size={17}/> Reading preferences <ArrowUpRight size={15}/></Link></div></section>
+    
+<section className="dashboard-lower">
+  <div className="quiet-panel">
+
+    <div className="quiet-panel-main">
+      <span className="eyebrow">A THOUGHT TO KEEP</span>
+
+      <h3>
+        Reading is not just about finding answers.
+        It's about discovering better questions.
+      </h3>
+
+      <p>
+        Keep a note, follow an idea, or ask Litrova to look closer.
+      </p>
+    </div>
+
+    <div className="quiet-panel-aside">
+      <span className="eyebrow">A NOTE FOR CURIOUS MINDS</span>
+
+      <h4>
+        Every book has a world waiting to be explored.
+      </h4>
+
+      <p>
+        Take your time. Follow your curiosity.
+        Sometimes, one little idea can change the way you see everything.
+      </p>
+
+      <span className="quiet-panel-signature">
+        Keep exploring. Keep wondering.
+      </span>
+    </div>
+
+  </div>
+</section>
+
 
 
 
