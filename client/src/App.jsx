@@ -2123,7 +2123,8 @@ function IntelligencePage({ book, notify }) {
   const [sending, setSending] = useState(false);
   const typingTimerRef = useRef(null);
 
-
+  const [characters, setCharacters] = useState([]);
+  const [selectedCharacterId, setSelectedCharacterId] = useState('');
 
   const [loadingHistory, setLoadingHistory] = useState(true);
 
@@ -2377,7 +2378,29 @@ function IntelligencePage({ book, notify }) {
 
 
 
+useEffect(() => {
+  let cancelled = false;
 
+  async function loadCharacters() {
+    try {
+      const data = await api(`/books/${book.id}/characters`);
+
+      if (!cancelled) {
+        setCharacters(data.characters || []);
+      }
+    } catch (error) {
+      console.error('Could not load characters:', error);
+    }
+  }
+
+  setCharacters([]);
+  setSelectedCharacterId('');
+  loadCharacters();
+
+  return () => {
+    cancelled = true;
+  };
+}, [book.id]);
 
 
 
@@ -2438,11 +2461,14 @@ function IntelligencePage({ book, notify }) {
 
 
     setInput('');
+setSending(true);
 
+// Cancel pending typing timer
+clearTimeout(typingTimerRef.current);
+typingTimerRef.current = null;
 
-
-    setSending(true);
-    litoRef.current?.setMood('think');
+// Keep Lito thinking while AI generates the answer
+litoRef.current?.setMood('think');
 
 
 
@@ -2458,7 +2484,12 @@ function IntelligencePage({ book, notify }) {
 
 
 
-        body: JSON.stringify({ bookId: book.id, question, conversationId })
+        body: JSON.stringify({
+  bookId: book.id,
+  question,
+  conversationId,
+  characterId: selectedCharacterId || null
+})
 
 
 
@@ -2470,20 +2501,26 @@ function IntelligencePage({ book, notify }) {
 
 
 
-      setMessages(current => [...current, { role: 'assistant', content: data.answer, sources: data.sources || [] }]);
+      setMessages(current => [
+  ...current,
+  {
+    role: 'assistant',
+    content: data.answer,
+    sources: data.sources || []
+  }
+]);
 
+setSources(data.sources || []);
 
+// AI response received — stop thinking
+litoRef.current?.setMood('idle');
+litoRef.current?.react('happy', 1800);
 
-      setSources(data.sources || []);
+const list = await api(
+  `/chat/conversations?bookId=${encodeURIComponent(book.id)}`
+);
 
-      const list = await api(`/chat/conversations?bookId=${encodeURIComponent(book.id)}`);
-
-
-
-      setConversations(list.conversations || []);
-
-      litoRef.current?.setMood('idle');
-      litoRef.current?.react('happy', 1800);
+setConversations(list.conversations || []);
 
 
 
@@ -2693,12 +2730,38 @@ function IntelligencePage({ book, notify }) {
     }}
     placeholder={`Ask something about ${book.title}...`}
   />
-  <div>
-    <span><ShieldCheckIcon/> Grounded in your uploaded book</span>
+  
+<div className="chat-composer-footer">
+  <span>
+    <ShieldCheckIcon/> Grounded in your uploaded book
+  </span>
+
+  <div className="chat-composer-actions">
+    <div className="chat-character-picker">
+      <label htmlFor="chat-character">Character</label>
+
+      <select
+        id="chat-character"
+        value={selectedCharacterId}
+        onChange={e => setSelectedCharacterId(e.target.value)}
+        disabled={!characters.length || sending}
+      >
+        <option value="">Select Character</option>
+
+        {characters.map(character => (
+          <option key={character.id} value={character.id}>
+            {character.canonical_name}
+          </option>
+        ))}
+      </select>
+    </div>
+
     <button disabled={!input.trim() || sending || loadingHistory}>
       <Send size={17}/>
     </button>
   </div>
+</div>
+
 </form>
 
 

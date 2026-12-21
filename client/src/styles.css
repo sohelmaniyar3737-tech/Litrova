@@ -3016,3 +3016,183 @@ button:disabled,
     border-top: 1px solid rgba(169, 185, 154, 0.20);
   }
 }
+
+
+.chat-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chat-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.chat-composer-actions .chat-character-picker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.chat-character-picker label {
+  font-size: 10px;
+  color: #858276;
+  white-space: nowrap;
+}
+
+/* Litrova — Dark Character Dropdown */
+
+.chat-composer-actions .chat-character-picker select {
+  appearance: none;
+  -webkit-appearance: none;
+  color-scheme: dark;
+
+  background-color: #20271f !important;
+  color: #e5e5d8 !important;
+
+  border: 1px solid rgba(169, 185, 154, 0.30);
+  border-radius: 8px;
+
+  min-width: 145px;
+  max-width: 180px;
+  padding: 8px 28px 8px 11px;
+
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+}
+
+.chat-composer-actions .chat-character-picker select:focus {
+  border-color: #a9b99a;
+  box-shadow: 0 0 0 2px rgba(169, 185, 154, 0.10);
+}
+
+.chat-composer-actions .chat-character-picker select option {
+  background-color: #20271f;
+  color: #e5e5d8;
+}
+
+.chat-composer-actions .chat-character-picker select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+
+
+/* =========================================
+   LITROVA — FIXED INTELLIGENCE CHAT LAYOUT
+   Only chat messages should scroll
+========================================= */
+
+@media (min-width: 769px) {
+
+  /* Lock the application viewport */
+  .app-main:has(.intelligence-layout) {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Keep top navigation fixed */
+  .app-main:has(.intelligence-layout) > .topbar {
+    flex: 0 0 67px;
+  }
+
+  /* Keep book information and tabs fixed */
+  .app-main:has(.intelligence-layout) > .book-context {
+    flex: 0 0 auto;
+  }
+
+  /* Main intelligence workspace */
+  .app-main:has(.intelligence-layout) > .page-content {
+    flex: 1 1 0;
+    height: 0;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    padding: 20px 42px;
+    box-sizing: border-box;
+  }
+
+  .intelligence-layout {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    align-items: stretch;
+  }
+
+  /* Conversation history stays in place */
+  .conversation-rail {
+    min-height: 0;
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .conversation-list {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Main chat stays within the viewport */
+  .intelligence-chat {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Only this area scrolls */
+  .chat-messages {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(169, 185, 154, 0.35) transparent;
+    padding: 12px 12px 20px 0;
+  }
+
+  /* Composer remains at the bottom */
+  .chat-composer {
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 2;
+  }
+
+  .chat-disclaimer {
+    flex: 0 0 auto;
+  }
+
+  /* Sources panel stays in place and scrolls independently */
+  .source-rail {
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+
+
+/* Hide chat scrollbar but keep scrolling functional */
+.chat-messages {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.chat-messages::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}

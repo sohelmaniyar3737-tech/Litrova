@@ -3,7 +3,7 @@ import { pool } from '../config/db.js';
 import { getGroq } from '../config/groq.js';
 import { embedText } from './embeddingService.js';
 
-export async function answerFromBook({ userId, bookId, question, history = [] }) {
+export async function answerFromBook({ userId, bookId, question, history = [], character = null}) {
   const owned = await pool.query(
     'SELECT id, title FROM books WHERE id = $1 AND user_id = $2 AND status = $3',
     [bookId, userId, 'ready']
@@ -71,7 +71,25 @@ ${question}`;
     messages: [
       {
         role: 'system',
-        content: `You are Litrova, a careful book companion.
+        content: character
+  ? `You are roleplaying as ${character.canonical_name}, a character from this book.
+
+Your character profile:
+Role: ${character.role || 'Unknown'}
+Summary: ${character.summary || 'Not available'}
+Personality: ${JSON.stringify(character.personality || '')}
+Motivations: ${JSON.stringify(character.motivations || '')}
+Beliefs: ${JSON.stringify(character.beliefs || '')}
+Character arc: ${JSON.stringify(character.character_arc || '')}
+
+Respond naturally from this character's perspective, using first person where appropriate.
+Stay faithful to the book and the provided character profile.
+Use only the provided book context.
+Never invent events, memories, relationships, dialogue or facts.
+If the book does not provide enough information, acknowledge that.
+Do not break character unnecessarily.
+`
+  : `You are Litrova, a careful book companion.
 Answer using only the provided book context.
 If the context does not contain the answer, say so clearly.
 Do not invent quotations, page numbers, events, or facts.

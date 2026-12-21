@@ -46,6 +46,28 @@ router.post('/', async (req, res, next) => {
     );
     if (!ownedBook.rowCount) return res.status(404).json({ message: 'Book not found or not ready.' });
 
+    // Validate selected character belongs to this book.
+const characterId = req.body.characterId || null;
+let selectedCharacter = null;
+
+if (characterId) {
+  const characterResult = await pool.query(
+    `SELECT id, canonical_name, role, summary,
+            personality, motivations, beliefs, character_arc
+     FROM characters
+     WHERE id = $1 AND book_id = $2`,
+    [characterId, bookId]
+  );
+
+  if (!characterResult.rowCount) {
+    return res.status(404).json({
+      message: 'Selected character not found in this book.'
+    });
+  }
+
+  selectedCharacter = characterResult.rows[0];
+}
+
     if (conversationId) {
       const check = await pool.query(
         'SELECT id FROM conversations WHERE id = $1 AND user_id = $2 AND book_id = $3',
@@ -76,7 +98,13 @@ router.post('/', async (req, res, next) => {
     );
     const history = historyResult.rows.reverse();
 
-    const result = await answerFromBook({ userId: req.user.id, bookId, question, history });
+    const result = await answerFromBook({
+  userId: req.user.id,
+  bookId,
+  question,
+  history,
+  character: selectedCharacter
+});
     await pool.query(
       'INSERT INTO messages(conversation_id, role, content, sources) VALUES($1, $2, $3, $4::jsonb)',
       [conversationId, 'assistant', result.answer, JSON.stringify(result.sources)]
