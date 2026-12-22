@@ -56,7 +56,7 @@ import LatticeLoader from './components/LatticeLoader';
 import Stepper, { Step } from './components/Stepper';
 import PillNav from './components/PillNav';
 import Mascot from './components/mascot/Mascot';
-import Aurora from './components/Aurora';
+import { Square} from 'lucide-react';
 
 
 const LitoContext = createContext(null);
@@ -3203,6 +3203,7 @@ function VoicePage({ book }) {
 
   
 
+
 function speakAnswer(text) {
   if (!voiceOutput || !window.speechSynthesis || !text?.trim()) return;
 
@@ -3215,17 +3216,64 @@ function speakAnswer(text) {
   const selectedLang = language.toLowerCase();
   const baseLang = selectedLang.split('-')[0];
 
-  const voices = synth.getVoices();
+  const allVoices = synth.getVoices();
 
-  const matchingVoice =
-    voices.find(
-      voice => voice.lang.toLowerCase() === selectedLang
-    ) ||
-    voices.find(
-      voice => voice.lang.toLowerCase().startsWith(baseLang + '-')
+  // Find voices matching the selected language.
+  let matchingVoices = allVoices.filter(voice =>
+    voice.lang.toLowerCase().startsWith(baseLang)
+  );
+
+  // Prefer known working Hindi voices.
+  
+if (baseLang === 'hi') {
+  // Hindi preferred voices
+  const preferredNames = ['सारा', 'मधुर'];
+
+  matchingVoices.sort((a, b) => {
+    const aPreferred = preferredNames.some(name =>
+      a.name.toLowerCase().includes(name.toLowerCase())
     );
 
-  // Split long answers into smaller speech segments.
+    const bPreferred = preferredNames.some(name =>
+      b.name.toLowerCase().includes(name.toLowerCase())
+    );
+
+    return Number(bPreferred) - Number(aPreferred);
+  });
+}
+
+if (baseLang === 'en') {
+  const preferredNames = [
+    'Microsoft Liam Online (Natural)',
+    'Microsoft Clara Online (Natural)'
+  ];
+
+  matchingVoices = matchingVoices.filter(voice =>
+    preferredNames.some(name =>
+      voice.name.includes(name)
+    )
+  );
+
+  matchingVoices.sort((a, b) => {
+    return (
+      preferredNames.indexOf(
+        preferredNames.find(name => a.name.includes(name))
+      ) -
+      preferredNames.indexOf(
+        preferredNames.find(name => b.name.includes(name))
+      )
+    );
+  });
+
+  if (!matchingVoices.length) {
+    console.warn('Preferred English voices are unavailable.');
+    setSpeaking(false);
+    return;
+  }
+}
+
+
+  // Split long answers into smaller chunks.
   const words = text.replace(/\s+/g, ' ').trim().split(' ');
   const chunks = [];
   let currentChunk = '';
@@ -3245,24 +3293,29 @@ function speakAnswer(text) {
 
   if (currentChunk) chunks.push(currentChunk);
 
-  let index = 0;
+  let chunkIndex = 0;
+  let voiceIndex = 0;
 
   function speakNext() {
     if (session !== speechSessionRef.current) return;
 
-    if (index >= chunks.length) {
+    if (chunkIndex >= chunks.length) {
       setSpeaking(false);
       return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(chunks[index]);
+    const utterance = new SpeechSynthesisUtterance(
+      chunks[chunkIndex]
+    );
 
-    utterance.lang = language;
+    const voice = matchingVoices[voiceIndex];
+
+    utterance.lang = voice?.lang || language;
     utterance.rate = 1;
     utterance.pitch = 1;
 
-    if (matchingVoice) {
-      utterance.voice = matchingVoice;
+    if (voice) {
+      utterance.voice = voice;
     }
 
     utterance.onstart = () => {
@@ -3274,19 +3327,47 @@ function speakAnswer(text) {
     utterance.onend = () => {
       if (session !== speechSessionRef.current) return;
 
-      index++;
+      console.log(
+        'Speech successful:',
+        voice?.name || 'Browser default'
+      );
+
+      chunkIndex++;
+      voiceIndex = 0;
+
       speakNext();
     };
 
     utterance.onerror = (event) => {
       if (session !== speechSessionRef.current) return;
 
-      if (event.error === 'interrupted' || event.error === 'canceled') {
+      if (
+        event.error === 'interrupted' ||
+        event.error === 'canceled'
+      ) {
         return;
       }
 
-      console.warn('Speech synthesis error:', event.error);
-      index++;
+      console.warn(
+        'Voice failed:',
+        voice?.name || 'Browser default',
+        event.error
+      );
+
+      // Try the next available voice.
+      voiceIndex++;
+
+      if (voiceIndex < matchingVoices.length) {
+        window.setTimeout(speakNext, 150);
+        return;
+      }
+
+      // All matching voices failed for this chunk.
+      console.warn('All matching voices failed for this chunk.');
+
+      chunkIndex++;
+      voiceIndex = 0;
+
       speakNext();
     };
 
@@ -3295,6 +3376,7 @@ function speakAnswer(text) {
 
   window.setTimeout(speakNext, 150);
 }
+
 
 
 async function askBook(question) {
@@ -3433,6 +3515,16 @@ async function askBook(question) {
     if (answer) speakAnswer(answer);
   }
 
+  function stopSpeech() {
+  // Invalidate the current speech session
+  speechSessionRef.current++;
+
+  // Stop ongoing speech immediately
+  window.speechSynthesis?.cancel();
+
+  setSpeaking(false);
+}
+
   return (
     <div className="voice-studio">
 
@@ -3503,13 +3595,26 @@ async function askBook(question) {
           <span>LITROVA'S ANSWER</span>
           <p>{answer}</p>
 
-          <button
-            type="button"
-            onClick={replayAnswer}
-          >
-            <Headphones size={15} />
-            Listen again
-          </button>
+          
+<div className="voice-answer-actions">
+  <button
+    type="button"
+    onClick={replayAnswer}
+  >
+    <Headphones size={15} />
+    Listen again
+  </button>
+
+  <button
+    type="button"
+    onClick={stopSpeech}
+    disabled={!speaking}
+  >
+    <Square size={15} />
+    Stop speech
+  </button>
+</div>
+
         </div>
       )}
 
