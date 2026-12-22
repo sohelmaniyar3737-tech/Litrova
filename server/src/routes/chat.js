@@ -36,6 +36,16 @@ router.post('/', async (req, res, next) => {
     const bookId = String(req.body.bookId || '');
     const question = String(req.body.question || '').trim();
 
+    const responseLanguage = String(req.body.responseLanguage || 'auto');
+
+const supportedLanguages = ['auto', 'en-IN', 'hi-IN', 'mr-IN'];
+
+if (!supportedLanguages.includes(responseLanguage)) {
+  return res.status(400).json({
+    message: 'Unsupported response language.'
+  });
+}
+
     if (!bookId || !question || question.length > 4000) {
       return res.status(400).json({ message: 'A book and a question (up to 4,000 characters) are required.' });
     }
@@ -103,7 +113,8 @@ if (characterId) {
   bookId,
   question,
   history,
-  character: selectedCharacter
+  character: selectedCharacter,
+  responseLanguage: req.body.responseLanguage || 'auto'
 });
     await pool.query(
       'INSERT INTO messages(conversation_id, role, content, sources) VALUES($1, $2, $3, $4::jsonb)',

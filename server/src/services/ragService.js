@@ -3,7 +3,7 @@ import { pool } from '../config/db.js';
 import { getGroq } from '../config/groq.js';
 import { embedText } from './embeddingService.js';
 
-export async function answerFromBook({ userId, bookId, question, history = [], character = null}) {
+export async function answerFromBook({userId, bookId, question, history = [], character = null, responseLanguage = 'auto' }) {
   const owned = await pool.query(
     'SELECT id, title FROM books WHERE id = $1 AND user_id = $2 AND status = $3',
     [bookId, userId, 'ready']
@@ -51,7 +51,20 @@ export async function answerFromBook({ userId, bookId, question, history = [], c
     `${item.role === 'assistant' ? 'Assistant' : 'User'}: ${String(item.content).slice(0, 1200)}`
   ).join('\n');
 
+  const languageInstruction = {
+  auto: `Detect the language of the user's question and respond in that same language.
+If the user writes in Hindi, respond in Hindi.
+If the user writes in Marathi, respond in Marathi.
+If the user writes in English, respond in English.
+For mixed-language questions, use the dominant language.`,
+  'en-IN': 'Always respond in English.',
+  'hi-IN': 'Always respond in Hindi.',
+  'mr-IN': 'Always respond in Marathi.'
+}[responseLanguage] || 'Respond in the same language as the user.';
+
   const prompt = `BOOK: ${owned.rows[0].title}
+
+  
 
 RECENT CONVERSATION:
 ${recentHistory || '(none)'}
@@ -70,9 +83,9 @@ ${question}`;
     model,
     messages: [
       {
-        role: 'system',
-        content: character
-  ? `You are roleplaying as ${character.canonical_name}, a character from this book.
+  role: 'system',
+  content: character
+    ? `You are roleplaying as ${character.canonical_name}, a character from this book.
 
 Your character profile:
 Role: ${character.role || 'Unknown'}
@@ -88,13 +101,21 @@ Use only the provided book context.
 Never invent events, memories, relationships, dialogue or facts.
 If the book does not provide enough information, acknowledge that.
 Do not break character unnecessarily.
+
+LANGUAGE INSTRUCTION:
+${languageInstruction}
+
+Always maintain the selected character's personality while responding in the required language.
 `
-  : `You are Litrova, a careful book companion.
+    : `You are Litrova, a careful book companion.
 Answer using only the provided book context.
 If the context does not contain the answer, say so clearly.
 Do not invent quotations, page numbers, events, or facts.
-Explain naturally and cite sources inline as [Source 1], [Source 2].`
-      },
+Explain naturally and cite sources inline as [Source 1], [Source 2].
+
+LANGUAGE INSTRUCTION:
+${languageInstruction}`
+},
       {
         role: 'user',
         content: prompt

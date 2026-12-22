@@ -3176,7 +3176,386 @@ const formatCharacterValue = value => {
 
 
 
-function VoicePage({ book }) { const [listening,setListening]=useState(false);return <div className="voice-studio"><span className="eyebrow">VOICE STUDIO · {book.title.toUpperCase()}</span><div className="voice-orb"><div className="orb-ring ring-one"/><div className="orb-ring ring-two"/><span><AudioLines size={35}/></span></div><h1>Let the book<br/><em>speak to you.</em></h1><p>Ask a question out loud and listen to a book-grounded explanation.</p><button className={`voice-button ${listening?'listening':''}`} onClick={()=>setListening(!listening)}><Mic2 size={19}/>{listening?'Stop listening':'Hold to talk'}</button><small>{listening?'Voice capture is a visual prototype; speech recognition is not connected yet.':'Voice conversations are planned for a later implementation phase.'}</small><div className="voice-settings"><span><Headphones size={16}/> Voice output</span><span>Not connected</span><span><SlidersHorizontal size={16}/> Language</span><span>English · Hindi planned</span></div></div>; }
+
+function VoicePage({ book }) {
+  const [listening, setListening] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+
+  const [transcript, setTranscript] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [error, setError] = useState('');
+
+  const [language, setLanguage] = useState('en-IN');
+  const [voiceOutput, setVoiceOutput] = useState(true);
+  const [conversationId, setConversationId] = useState(null);
+
+  const recognitionRef = useRef(null);
+  const finalTranscriptRef = useRef('');
+  const speechSessionRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.abort();
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  
+
+function speakAnswer(text) {
+  if (!voiceOutput || !window.speechSynthesis || !text?.trim()) return;
+
+  const synth = window.speechSynthesis;
+  const session = ++speechSessionRef.current;
+
+  synth.cancel();
+  setSpeaking(false);
+
+  const selectedLang = language.toLowerCase();
+  const baseLang = selectedLang.split('-')[0];
+
+  const voices = synth.getVoices();
+
+  const matchingVoice =
+    voices.find(
+      voice => voice.lang.toLowerCase() === selectedLang
+    ) ||
+    voices.find(
+      voice => voice.lang.toLowerCase().startsWith(baseLang + '-')
+    );
+
+  // Split long answers into smaller speech segments.
+  const words = text.replace(/\s+/g, ' ').trim().split(' ');
+  const chunks = [];
+  let currentChunk = '';
+
+  for (const word of words) {
+    const nextChunk = currentChunk
+      ? `${currentChunk} ${word}`
+      : word;
+
+    if (nextChunk.length > 180 && currentChunk) {
+      chunks.push(currentChunk);
+      currentChunk = word;
+    } else {
+      currentChunk = nextChunk;
+    }
+  }
+
+  if (currentChunk) chunks.push(currentChunk);
+
+  let index = 0;
+
+  function speakNext() {
+    if (session !== speechSessionRef.current) return;
+
+    if (index >= chunks.length) {
+      setSpeaking(false);
+      return;
+    }
+
+    const utterance = new SpeechSynthesisUtterance(chunks[index]);
+
+    utterance.lang = language;
+    utterance.rate = 1;
+    utterance.pitch = 1;
+
+    if (matchingVoice) {
+      utterance.voice = matchingVoice;
+    }
+
+    utterance.onstart = () => {
+      if (session === speechSessionRef.current) {
+        setSpeaking(true);
+      }
+    };
+
+    utterance.onend = () => {
+      if (session !== speechSessionRef.current) return;
+
+      index++;
+      speakNext();
+    };
+
+    utterance.onerror = (event) => {
+      if (session !== speechSessionRef.current) return;
+
+      if (event.error === 'interrupted' || event.error === 'canceled') {
+        return;
+      }
+
+      console.warn('Speech synthesis error:', event.error);
+      index++;
+      speakNext();
+    };
+
+    synth.speak(utterance);
+  }
+
+  window.setTimeout(speakNext, 150);
+}
+
+
+async function askBook(question) {
+  const cleanQuestion = String(question || '').trim();
+
+  if (!cleanQuestion || !book?.id) return;
+
+  setProcessing(true);
+  setError('');
+  setAnswer('');
+
+  try {
+    const data = await api('/chat', {
+      method: 'POST',
+      body: JSON.stringify({
+        bookId: book.id,
+        question: cleanQuestion,
+        conversationId,
+        responseLanguage: language
+      })
+    });
+
+    if (!data?.answer) {
+      throw new Error('Litrova could not generate an answer. Please try again.');
+    }
+
+    setConversationId(data.conversationId || null);
+    setAnswer(data.answer);
+
+    if (voiceOutput) {
+      speakAnswer(data.answer);
+    }
+
+  } catch (err) {
+    console.error('Voice chat error:', err);
+    setError(err.message || 'Something went wrong. Please try again.');
+  } finally {
+    setProcessing(false);
+  }
+}
+
+
+  function startListening() {
+    const SpeechRecognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setError(
+        'Speech recognition is not supported in this browser. Please try Chrome or Edge.'
+      );
+      return;
+    }
+
+    speechSessionRef.current++;
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+
+    finalTranscriptRef.current = '';
+    setTranscript('');
+    setAnswer('');
+    setError('');
+
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = language;
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => {
+      setListening(true);
+    };
+
+    recognition.onresult = (event) => {
+      let interim = '';
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        const text = result[0].transcript;
+
+        if (result.isFinal) {
+          finalTranscriptRef.current += text + ' ';
+        } else {
+          interim += text;
+        }
+      }
+
+      setTranscript(
+        (finalTranscriptRef.current + interim).trim()
+      );
+    };
+
+    recognition.onerror = (event) => {
+      setListening(false);
+
+      if (event.error !== 'no-speech') {
+        setError(`Microphone error: ${event.error}`);
+      }
+    };
+
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+
+      const question = finalTranscriptRef.current.trim();
+
+      if (question) {
+        setTranscript(question);
+        askBook(question);
+      }
+    };
+
+    recognitionRef.current = recognition;
+
+    try {
+      recognition.start();
+    } catch (err) {
+      setListening(false);
+      setError('Could not start microphone. Please try again.');
+    }
+  }
+
+  function stopListening() {
+    recognitionRef.current?.stop();
+  }
+
+  function toggleListening() {
+    if (listening) {
+      stopListening();
+    } else if (!processing) {
+      startListening();
+    }
+  }
+
+  function replayAnswer() {
+    if (answer) speakAnswer(answer);
+  }
+
+  return (
+    <div className="voice-studio">
+
+      <span className="eyebrow">
+        VOICE STUDIO · {book.title.toUpperCase()}
+      </span>
+
+      <div className={`voice-orb ${
+        listening
+          ? 'is-listening'
+          : processing
+          ? 'is-thinking'
+          : speaking
+          ? 'is-speaking'
+          : ''
+      }`}>
+        <div className="orb-ring ring-one" />
+        <div className="orb-ring ring-two" />
+
+        <span>
+          <AudioLines size={35} />
+        </span>
+      </div>
+
+      <h1>
+        Let the book<br />
+        <em>speak to you.</em>
+      </h1>
+
+      <p>
+        Ask a question out loud and listen to a
+        book-grounded explanation.
+      </p>
+
+      <button
+        className={`voice-button ${listening ? 'listening' : ''}`}
+        onClick={toggleListening}
+        disabled={processing}
+      >
+        <Mic2 size={19} />
+
+        {processing
+          ? 'Thinking...'
+          : listening
+          ? 'Stop listening'
+          : 'Start speaking'}
+      </button>
+
+      <small>
+        {processing
+          ? 'Litrova is thinking about your question...'
+          : listening
+          ? 'Listening... Speak your question.'
+          : speaking
+          ? 'Litrova is speaking...'
+          : 'Tap the microphone and ask your book a question.'}
+      </small>
+
+      {transcript && (
+        <div className="voice-transcript">
+          <span>YOU SAID</span>
+          <p>{transcript}</p>
+        </div>
+      )}
+
+      {answer && (
+        <div className="voice-answer">
+          <span>LITROVA'S ANSWER</span>
+          <p>{answer}</p>
+
+          <button
+            type="button"
+            onClick={replayAnswer}
+          >
+            <Headphones size={15} />
+            Listen again
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div className="voice-error">
+          {error}
+        </div>
+      )}
+
+      <div className="voice-settings">
+
+        <span>
+          <Headphones size={16} />
+          Voice output
+        </span>
+
+        <button
+          type="button"
+          onClick={() => {
+            setVoiceOutput(value => !value);
+            window.speechSynthesis?.cancel();
+            setSpeaking(false);
+          }}
+        >
+          {voiceOutput ? 'Enabled' : 'Disabled'}
+        </button>
+
+        <span>
+          <SlidersHorizontal size={16} />
+          Language
+        </span>
+
+        <select
+          value={language}
+          onChange={event => setLanguage(event.target.value)}
+        >
+          <option value="en-IN">English</option>
+          <option value="hi-IN">Hindi</option>
+          <option value="mr-IN">Marathi</option>
+        </select>
+
+      </div>
+    </div>
+  );
+}
+
 
 
 

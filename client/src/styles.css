@@ -3196,3 +3196,93 @@ button:disabled,
   width: 0;
   height: 0;
 }
+
+
+
+/* Litrova Voice Studio — functional states */
+
+.voice-orb.is-listening {
+  animation: voicePulse 1.2s ease-in-out infinite;
+}
+
+.voice-orb.is-thinking {
+  animation: voicePulse 2s ease-in-out infinite;
+  opacity: 0.8;
+}
+
+.voice-orb.is-speaking {
+  animation: voicePulse 0.8s ease-in-out infinite;
+}
+
+@keyframes voicePulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.voice-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.voice-transcript,
+.voice-answer {
+  width: min(520px, 100%);
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: left;
+  background: rgba(105, 118, 93, 0.07);
+}
+
+.voice-transcript > span,
+.voice-answer > span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--olive);
+}
+
+.voice-transcript p,
+.voice-answer p {
+  margin: 9px 0 0;
+  font-size: 12px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.voice-answer button,
+.voice-settings button,
+.voice-settings select {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px 11px;
+  background: transparent;
+  color: inherit;
+  font-size: 10px;
+}
+
+.voice-answer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.voice-error {
+  width: min(520px, 100%);
+  margin-top: 14px;
+  color: #d58b78;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.voice-settings button,
+.voice-settings select {
+  justify-self: end;
+  cursor: pointer;
+}
