@@ -3187,6 +3187,8 @@ function VoicePage({ book }) {
   const [error, setError] = useState('');
 
   const [language, setLanguage] = useState('en-IN');
+  const [voiceGender, setVoiceGender] = useState(
+  () => localStorage.getItem('litrova_voice_gender') || 'female');
   const [voiceOutput, setVoiceOutput] = useState(true);
   const [conversationId, setConversationId] = useState(null);
 
@@ -3202,6 +3204,10 @@ function VoicePage({ book }) {
   }, []);
 
   
+  useEffect(() => {
+  localStorage.setItem('litrova_voice_gender', voiceGender);
+  }, [voiceGender]);
+
 
 
 function speakAnswer(text) {
@@ -3212,66 +3218,44 @@ function speakAnswer(text) {
 
   synth.cancel();
   setSpeaking(false);
+  setError('');
 
-  const selectedLang = language.toLowerCase();
-  const baseLang = selectedLang.split('-')[0];
+  const baseLang = language.toLowerCase().split('-')[0];
+
+  const voiceMap = {
+  en: {
+    male: 'Liam',
+    female: 'Clara'
+  },
+  hi: {
+    male: 'मधुर',
+    female: 'स्वरा'
+  },
+  mr: {
+    male: 'मनोहर',
+    female: 'आराधी'
+  }
+};
+
+  const targetName = voiceMap[baseLang]?.[voiceGender];
+
+  if (!targetName) {
+    setError('Unsupported language or voice selection.');
+    return;
+  }
 
   const allVoices = synth.getVoices();
 
-  // Find voices matching the selected language.
-  let matchingVoices = allVoices.filter(voice =>
-    voice.lang.toLowerCase().startsWith(baseLang)
+  const selectedVoice = allVoices.find(voice =>
+    voice.lang.toLowerCase().startsWith(baseLang) &&
+    voice.name.toLowerCase().includes(targetName.toLowerCase())
   );
 
-  // Prefer known working Hindi voices.
-  
-if (baseLang === 'hi') {
-  // Hindi preferred voices
-  const preferredNames = ['सारा', 'मधुर'];
-
-  matchingVoices.sort((a, b) => {
-    const aPreferred = preferredNames.some(name =>
-      a.name.toLowerCase().includes(name.toLowerCase())
-    );
-
-    const bPreferred = preferredNames.some(name =>
-      b.name.toLowerCase().includes(name.toLowerCase())
-    );
-
-    return Number(bPreferred) - Number(aPreferred);
-  });
-}
-
-if (baseLang === 'en') {
-  const preferredNames = [
-    'Microsoft Liam Online (Natural)',
-    'Microsoft Clara Online (Natural)'
-  ];
-
-  matchingVoices = matchingVoices.filter(voice =>
-    preferredNames.some(name =>
-      voice.name.includes(name)
-    )
-  );
-
-  matchingVoices.sort((a, b) => {
-    return (
-      preferredNames.indexOf(
-        preferredNames.find(name => a.name.includes(name))
-      ) -
-      preferredNames.indexOf(
-        preferredNames.find(name => b.name.includes(name))
-      )
-    );
-  });
-
-  if (!matchingVoices.length) {
-    console.warn('Preferred English voices are unavailable.');
+  if (!selectedVoice) {
+    setError(`Selected ${voiceGender} voice is unavailable for this language.`);
     setSpeaking(false);
     return;
   }
-}
-
 
   // Split long answers into smaller chunks.
   const words = text.replace(/\s+/g, ' ').trim().split(' ');
@@ -3294,7 +3278,6 @@ if (baseLang === 'en') {
   if (currentChunk) chunks.push(currentChunk);
 
   let chunkIndex = 0;
-  let voiceIndex = 0;
 
   function speakNext() {
     if (session !== speechSessionRef.current) return;
@@ -3304,19 +3287,13 @@ if (baseLang === 'en') {
       return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(
-      chunks[chunkIndex]
-    );
+    const utterance = new SpeechSynthesisUtterance(chunks[chunkIndex]);
 
-    const voice = matchingVoices[voiceIndex];
-
-    utterance.lang = voice?.lang || language;
+    // Same selected voice for every chunk.
+    utterance.voice = selectedVoice;
+    utterance.lang = selectedVoice.lang;
     utterance.rate = 1;
     utterance.pitch = 1;
-
-    if (voice) {
-      utterance.voice = voice;
-    }
 
     utterance.onstart = () => {
       if (session === speechSessionRef.current) {
@@ -3327,14 +3304,7 @@ if (baseLang === 'en') {
     utterance.onend = () => {
       if (session !== speechSessionRef.current) return;
 
-      console.log(
-        'Speech successful:',
-        voice?.name || 'Browser default'
-      );
-
       chunkIndex++;
-      voiceIndex = 0;
-
       speakNext();
     };
 
@@ -3344,31 +3314,14 @@ if (baseLang === 'en') {
       if (
         event.error === 'interrupted' ||
         event.error === 'canceled'
-      ) {
-        return;
-      }
+      ) return;
 
-      console.warn(
-        'Voice failed:',
-        voice?.name || 'Browser default',
-        event.error
-      );
+      console.warn('Selected voice failed:', selectedVoice.name, event.error);
 
-      // Try the next available voice.
-      voiceIndex++;
-
-      if (voiceIndex < matchingVoices.length) {
-        window.setTimeout(speakNext, 150);
-        return;
-      }
-
-      // All matching voices failed for this chunk.
-      console.warn('All matching voices failed for this chunk.');
-
-      chunkIndex++;
-      voiceIndex = 0;
-
-      speakNext();
+      speechSessionRef.current++;
+      synth.cancel();
+      setSpeaking(false);
+      setError(`The selected ${voiceGender} voice failed. Please try again.`);
     };
 
     synth.speak(utterance);
@@ -3376,6 +3329,7 @@ if (baseLang === 'en') {
 
   window.setTimeout(speakNext, 150);
 }
+
 
 
 
@@ -3626,37 +3580,49 @@ async function askBook(question) {
 
       <div className="voice-settings">
 
-        <span>
-          <Headphones size={16} />
-          Voice output
-        </span>
+  <span>
+    <Headphones size={16} />
+    Voice output
+  </span>
 
-        <button
-          type="button"
-          onClick={() => {
-            setVoiceOutput(value => !value);
-            window.speechSynthesis?.cancel();
-            setSpeaking(false);
-          }}
-        >
-          {voiceOutput ? 'Enabled' : 'Disabled'}
-        </button>
+  <button
+    type="button"
+    onClick={() => {
+      setVoiceOutput(value => !value);
+      window.speechSynthesis?.cancel();
+      setSpeaking(false);
+    }}
+  >
+    {voiceOutput ? 'Enabled' : 'Disabled'}
+  </button>
 
-        <span>
-          <SlidersHorizontal size={16} />
-          Language
-        </span>
+  <span>
+    <SlidersHorizontal size={16} />
+    Language
+  </span>
 
-        <select
-          value={language}
-          onChange={event => setLanguage(event.target.value)}
-        >
-          <option value="en-IN">English</option>
-          <option value="hi-IN">Hindi</option>
-          <option value="mr-IN">Marathi</option>
-        </select>
+  <select
+    value={language}
+    onChange={event => setLanguage(event.target.value)}
+  >
+    <option value="en-IN">English</option>
+    <option value="hi-IN">Hindi</option>
+    <option value="mr-IN">Marathi</option>
+  </select>
 
-      </div>
+  <span>
+    Voice Gender
+  </span>
+
+  <select
+    value={voiceGender}
+    onChange={event => setVoiceGender(event.target.value)}
+  >
+    <option value="male">Male</option>
+    <option value="female">Female</option>
+  </select>
+
+</div>
     </div>
   );
 }

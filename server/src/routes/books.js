@@ -259,15 +259,20 @@ persistence: {
 
 
 
+
 // Get the original PDF for reading and cover generation
 router.get('/:id/file', async (req, res, next) => {
   try {
+    const dbStart = Date.now();
+
     const result = await pool.query(
       `SELECT original_file_name, pdf_data
        FROM books
        WHERE id = $1 AND user_id = $2`,
       [req.params.id, req.user.id]
     );
+
+    console.log(`[PDF] Database query: ${Date.now() - dbStart}ms`);
 
     if (!result.rowCount) {
       return res.status(404).json({ message: 'Book not found.' });
@@ -293,6 +298,7 @@ router.get('/:id/file', async (req, res, next) => {
     next(error);
   }
 });
+
 
 router.post('/upload', upload.single('file'), async (req, res, next) => {
   let bookId;
