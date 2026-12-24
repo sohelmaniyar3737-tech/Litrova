@@ -199,7 +199,23 @@ function App() {
 
 
 
-  function logout() { clearSession(); setUser(null); setActiveBook(null); navigate('/'); notify('You have been signed out.'); }
+  function logout() {
+    const userId = getUser()?.id;
+
+    // Clear local conversation pointers only. Database history is preserved.
+    if (userId) {
+      const prefix = `litrova_voice_conversation_${userId}_`;
+      Object.keys(localStorage).forEach(key => {
+        if (key.startsWith(prefix)) localStorage.removeItem(key);
+      });
+    }
+
+    clearSession();
+    setUser(null);
+    setActiveBook(null);
+    navigate('/');
+    notify('You have been signed out.');
+  }
 
 
 
@@ -2114,7 +2130,7 @@ function IntelligencePage({ book, notify }) {
 
   const [conversationId, setConversationId] = useState(null);
 
-
+  
 
   const [conversations, setConversations] = useState([]);
 
@@ -3186,11 +3202,80 @@ function VoicePage({ book }) {
   const [answer, setAnswer] = useState('');
   const [error, setError] = useState('');
 
-  const [language, setLanguage] = useState('en-IN');
+  const [language, setLanguage] = useState(() =>
+  localStorage.getItem(`litrova_voice_language_${getUser()?.id || 'unknown'}_${book?.id}`) || 'en-IN'
+  );
   const [voiceGender, setVoiceGender] = useState(
   () => localStorage.getItem('litrova_voice_gender') || 'female');
   const [voiceOutput, setVoiceOutput] = useState(true);
   const [conversationId, setConversationId] = useState(null);
+
+  const [messages, setMessages] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+
+  const userId = getUser()?.id;
+
+  const conversationStorageKey =
+  `litrova_voice_conversation_${userId || 'unknown'}_${book?.id}`;
+
+  const languageStorageKey =
+  `litrova_voice_language_${userId || 'unknown'}_${book?.id}`;
+
+  useEffect(() => {
+  let active = true;
+
+  async function restoreConversation() {
+    setLoadingHistory(true);
+
+    try {
+      const savedLanguage = localStorage.getItem(languageStorageKey);
+      if (savedLanguage) setLanguage(savedLanguage);
+      const savedId = localStorage.getItem(conversationStorageKey);
+
+      if (!savedId) {
+        if (active) {
+          setConversationId(null);
+          setMessages([]);
+          setTranscript('');
+          setAnswer('');
+        }
+        return;
+      }
+
+      const data = await api(`/chat/conversations/${savedId}`);
+
+      if (!active) return;
+
+      setConversationId(data.conversation.id);
+      setMessages(data.messages || []);
+      setTranscript(data.messages?.filter(m => m.role === 'user').at(-1)?.content || '');
+      setAnswer(
+  data.messages?.filter(m => m.role === 'assistant').at(-1)?.content || ''
+      );
+
+    } catch (error) {
+      console.error('Could not restore voice conversation:', error);
+
+      localStorage.removeItem(conversationStorageKey);
+
+      if (active) {
+        setConversationId(null);
+        setMessages([]);
+        setTranscript('');
+        setAnswer('');
+      }
+
+    } finally {
+      if (active) setLoadingHistory(false);
+    }
+  }
+
+  restoreConversation();
+
+  return () => {
+    active = false;
+  };
+}, [conversationStorageKey]);
 
   const recognitionRef = useRef(null);
   const finalTranscriptRef = useRef('');
@@ -3232,8 +3317,8 @@ function speakAnswer(text) {
     female: 'स्वरा'
   },
   mr: {
-    male: 'मनोहर',
-    female: 'आराधी'
+    male: 'Manohar',
+    female: 'Aarohi'
   }
 };
 
@@ -3357,8 +3442,33 @@ async function askBook(question) {
       throw new Error('Litrova could not generate an answer. Please try again.');
     }
 
-    setConversationId(data.conversationId || null);
-    setAnswer(data.answer);
+    const activeConversationId = data.conversationId;
+
+if (!activeConversationId) {
+  throw new Error('Conversation ID was not returned by the server.');
+}
+
+setConversationId(activeConversationId);
+
+localStorage.setItem(
+  conversationStorageKey,
+  activeConversationId
+);
+
+setMessages(current => [
+  ...current,
+  {
+    role: 'user',
+    content: cleanQuestion
+  },
+  {
+    role: 'assistant',
+    content: data.answer
+  }
+]);
+
+setAnswer(data.answer);
+
 
     if (voiceOutput) {
       speakAnswer(data.answer);
@@ -3372,6 +3482,29 @@ async function askBook(question) {
   }
 }
 
+
+  function handleLanguageChange(nextLanguage) {
+    if (nextLanguage === language) return;
+
+    // Changing language ends this conversation and starts a fresh one.
+    recognitionRef.current?.abort();
+    recognitionRef.current = null;
+    speechSessionRef.current++;
+    window.speechSynthesis?.cancel();
+
+    localStorage.removeItem(conversationStorageKey);
+    localStorage.setItem(languageStorageKey, nextLanguage);
+
+    setLanguage(nextLanguage);
+    setConversationId(null);
+    setMessages([]);
+    setTranscript('');
+    setAnswer('');
+    setError('');
+    setListening(false);
+    setProcessing(false);
+    setSpeaking(false);
+  }
 
   function startListening() {
     const SpeechRecognition =
@@ -3516,7 +3649,7 @@ async function askBook(question) {
       <button
         className={`voice-button ${listening ? 'listening' : ''}`}
         onClick={toggleListening}
-        disabled={processing}
+        disabled={processing || loadingHistory}
       >
         <Mic2 size={19} />
 
@@ -3537,38 +3670,53 @@ async function askBook(question) {
           : 'Tap the microphone and ask your book a question.'}
       </small>
 
-      {transcript && (
+      
+
+      {loadingHistory && (
         <div className="voice-transcript">
-          <span>YOU SAID</span>
-          <p>{transcript}</p>
+          <span>CONVERSATION</span>
+          <p>Restoring your conversation...</p>
         </div>
       )}
 
-      {answer && (
-        <div className="voice-answer">
-          <span>LITROVA'S ANSWER</span>
-          <p>{answer}</p>
+      {!loadingHistory && messages.length > 0 && (
+        <div className="voice-conversation-history">
+          {messages.map((message, index) => {
+            const isAssistant = message.role === 'assistant';
+            const isLatestAssistant =
+              isAssistant &&
+              !messages.slice(index + 1).some(item => item.role === 'assistant');
 
-          
-<div className="voice-answer-actions">
-  <button
-    type="button"
-    onClick={replayAnswer}
-  >
-    <Headphones size={15} />
-    Listen again
-  </button>
+            return isAssistant ? (
+              <div className="voice-answer" key={`${message.role}-${index}`}>
+                <span>LITROVA'S ANSWER</span>
+                <p>{message.content}</p>
 
-  <button
-    type="button"
-    onClick={stopSpeech}
-    disabled={!speaking}
-  >
-    <Square size={15} />
-    Stop speech
-  </button>
-</div>
+                {isLatestAssistant && (
+                  <div className="voice-answer-actions">
+                    <button type="button" onClick={replayAnswer}>
+                      <Headphones size={15} />
+                      Listen again
+                    </button>
 
+                    <button
+                      type="button"
+                      onClick={stopSpeech}
+                      disabled={!speaking}
+                    >
+                      <Square size={15} />
+                      Stop speech
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="voice-transcript" key={`${message.role}-${index}`}>
+                <span>YOU SAID</span>
+                <p>{message.content}</p>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -3603,7 +3751,8 @@ async function askBook(question) {
 
   <select
     value={language}
-    onChange={event => setLanguage(event.target.value)}
+    onChange={event => handleLanguageChange(event.target.value)}
+    disabled={loadingHistory || processing || listening}
   >
     <option value="en-IN">English</option>
     <option value="hi-IN">Hindi</option>
