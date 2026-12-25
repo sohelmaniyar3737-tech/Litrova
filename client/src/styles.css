@@ -75,8 +75,8 @@
 .voice-settings span:nth-child(odd) {
   display: flex;
   align-items: center;
-  gap: 7px;
-  color: #4f5149;
+  gap: 11px;
+  color: #d1c8c8;
 }
 .voice-settings span:nth-child(even) {
   text-align: right;

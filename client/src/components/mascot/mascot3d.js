@@ -24,7 +24,8 @@ export const MOOD_NAMES = [
   'surprised',
   'waking',
   'reading',
-  'loading'
+  'loading',
+  'speaking'
 ];
 
 // Two colour sets. 'litrova' (default) is a deep forest green that sits on the dark app theme.
@@ -73,6 +74,7 @@ const ARM_POSES = {
   hide: { rz: 1.1, pz: 0.8 },
   chin: { rz: 1.9, pz: 0.8 },
   hold: { rz: 2.35, pz: 0.9 },
+  explain: { rz: -1.15, pz: 0.45 },
 };
 
 // Every mood is just a set of target values. The engine eases toward them.
@@ -104,6 +106,7 @@ const BASE = {
   book: 0,
   dots: 0,
   spin: 1,
+  talk: 0,
 };
 
 const MOODS = {
@@ -145,6 +148,11 @@ book: 1, follow: 0, lookY: -0.85, scan: 1, lean: 0.1, tilt: 0.03, sway: 0.2,
 loading: {
   eye: 1, browY: 0.03, curve: 0.1, mouthOpen: 0.35, mouthW: 0.45, cheek: 0.45,
 follow: 0, gazeOrbit: 1, dots: 1, spin: 4, bounce: 0.18, sway: 0.5, tilt: 0.04,
+},
+
+speaking: {
+  eye: 1, browY: 0.03, curve: 0.45, mouthOpen: 0.06, mouthW: 1.15, cheek: 0.7,
+  armR: 'explain', talk: 1, follow: 0.5, sway: 0.35, spin: 1.5, sparkle: 0.2, 
 },
 };
 
@@ -795,6 +803,7 @@ const dotMeshes = [0, 1, 2].map((i) => {
   const cur = mood('idle'); // animated values
   let target = mood(initialMood);
   let baseMood = initialMood;
+  let moodBeforeSpeaking = initialMood;
   let tempMood = null;
   let tempUntil = 0;
   let effective = initialMood;
@@ -845,6 +854,16 @@ const dotMeshes = [0, 1, 2].map((i) => {
     baseMood = name;
     wake();
     applyEffective();
+  }
+
+  // Keep the previous mood so Voice Studio can return to it after speech ends.
+  function startSpeaking() {
+    if (baseMood !== 'speaking') moodBeforeSpeaking = baseMood;
+    setMood('speaking');
+  }
+
+  function stopSpeaking() {
+    if (baseMood === 'speaking') setMood(moodBeforeSpeaking || 'idle');
   }
 
   function react(name, ms = 1800) {
@@ -1037,20 +1056,36 @@ rig.scale.set( 1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.6);
     mBlush.opacity = clamp(cur.cheek, 0, 1) * 0.85;
 
     // mouth
-    const open = clamp(cur.mouthOpen, 0, 1.2);
-    const happyShape = cur.curve > 0.5;
-    const mw = 0.15 * cur.mouthW * (0.75 + open * 0.3);
-    mouthO.visible = open > 0.04 && !happyShape;
-    mouthO.scale.set(mw, Math.max(0.001, 0.14 * open), 0.05);
-    mouthD.visible = open > 0.04 && happyShape;
-    mouthD.position.y = 0.01;
-    mouthD.scale.set(mw * 1.15, Math.max(0.001, 0.2 * open), 0.05);
-    tongue.visible = open > 0.4;
-    tongue.position.y = happyShape ? -0.12 : -0.09;
-    tongue.scale.set(0.09 * cur.mouthW, 0.05 * open, 0.03);
-    smile.visible = open < 0.3;
-    const sc = Math.abs(cur.curve) < 0.04 ? 0.04 : cur.curve;
-    smile.scale.set(cur.mouthW * 0.95, sc, 1);
+const talkK = clamp(cur.talk, 0, 1);
+
+// Natural speech rhythm
+const talkWave = talkK > 0
+  ? Math.max(0, Math.sin(t * 10.5) * 0.65 + Math.sin(t * 6.2) * 0.35)
+  : 0;
+
+const open = clamp(
+  cur.mouthOpen + talkWave * 0.65 * talkK,
+  0,
+  1.2
+);
+
+const happyShape = cur.curve > 0.5;
+const mw = 0.15 * cur.mouthW * (0.75 + open * 0.3);
+
+mouthO.visible = open > 0.04 && !happyShape;
+mouthO.scale.set(mw, Math.max(0.001, 0.14 * open), 0.05);
+
+mouthD.visible = open > 0.04 && happyShape;
+mouthD.position.y = 0.01;
+mouthD.scale.set(mw * 1.15, Math.max(0.001, 0.2 * open), 0.05);
+
+tongue.visible = open > 0.4;
+tongue.position.y = happyShape ? -0.12 : -0.09;
+tongue.scale.set(0.09 * cur.mouthW, 0.05 * open, 0.03);
+
+smile.visible = open < 0.3;
+const sc = Math.abs(cur.curve) < 0.04 ? 0.04 : cur.curve;
+smile.scale.set(cur.mouthW * 0.95, sc, 1);
 
     // arms
     const waveSwing = Math.sin(t * 11) * 0.32 * cur.waveAmp;
@@ -1182,6 +1217,8 @@ mRingSoft.opacity =
 
   return {
     setMood,
+    startSpeaking,
+    stopSpeaking,
     react,
     look,
     lookAtElement,

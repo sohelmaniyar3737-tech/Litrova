@@ -3197,6 +3197,19 @@ function VoicePage({ book }) {
   const [listening, setListening] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const litoRef = useContext(LitoContext);
+
+  useEffect(() => {
+    if (listening) {
+      litoRef.current?.setMood('loading');
+    } else if (processing) {
+      litoRef.current?.setMood('think');
+    } else if (speaking) {
+      litoRef.current?.setMood('speaking');
+    } else {
+      litoRef.current?.setMood('idle');
+  }
+  }, [listening, processing, speaking, litoRef]);
 
   const [transcript, setTranscript] = useState('');
   const [answer, setAnswer] = useState('');
@@ -3295,7 +3308,7 @@ function VoicePage({ book }) {
 
 
 
-function speakAnswer(text) {
+async function speakAnswer(text) {
   if (!voiceOutput || !window.speechSynthesis || !text?.trim()) return;
 
   const synth = window.speechSynthesis;
@@ -3308,19 +3321,19 @@ function speakAnswer(text) {
   const baseLang = language.toLowerCase().split('-')[0];
 
   const voiceMap = {
-  en: {
-    male: 'Liam',
-    female: 'Clara'
-  },
-  hi: {
-    male: 'मधुर',
-    female: 'स्वरा'
-  },
-  mr: {
-    male: 'Manohar',
-    female: 'Aarohi'
-  }
-};
+    en: {
+      male: 'Liam',
+      female: 'Clara'
+    },
+    hi: {
+      male: 'मधुर',
+      female: 'स्वरा'
+    },
+    mr: {
+      male: 'मनोहर',
+      female: 'आराही'
+    }
+  };
 
   const targetName = voiceMap[baseLang]?.[voiceGender];
 
@@ -3329,14 +3342,55 @@ function speakAnswer(text) {
     return;
   }
 
-  const allVoices = synth.getVoices();
+  // Edge/Chromium may populate online voices after the first getVoices() call.
+  let allVoices = synth.getVoices();
 
-  const selectedVoice = allVoices.find(voice =>
-    voice.lang.toLowerCase().startsWith(baseLang) &&
-    voice.name.toLowerCase().includes(targetName.toLowerCase())
-  );
+  if (!allVoices.length) {
+    allVoices = await new Promise(resolve => {
+      let finished = false;
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        synth.removeEventListener?.('voiceschanged', handleVoicesChanged);
+        resolve(synth.getVoices());
+      };
+
+      const handleVoicesChanged = () => {
+        if (synth.getVoices().length) finish();
+      };
+
+      synth.addEventListener?.('voiceschanged', handleVoicesChanged);
+      window.setTimeout(finish, 1800);
+    });
+  }
+
+  if (session !== speechSessionRef.current) return;
+
+  const normalizedTarget = targetName.toLowerCase();
+  const isMarathiFemale =
+  baseLang === 'mr' && voiceGender === 'female';
+
+  // Marathi voices are matched by their confirmed Microsoft voice names.
+  // Some Edge builds expose inconsistent language metadata for these voices.
+  const marathiVoices = allVoices.filter(
+  voice => voice.lang === 'mr-IN'
+);
+
+const selectedVoice = baseLang === 'mr'
+  ? (voiceGender === 'female'
+      ? marathiVoices[0]
+      : marathiVoices[1])
+  : allVoices.find(voice =>
+      voice.lang.toLowerCase().startsWith(baseLang) &&
+      voice.name.toLowerCase().includes(normalizedTarget)
+    );
 
   if (!selectedVoice) {
+    console.warn(
+      `Voice not found: ${targetName}. Available voices:`,
+      allVoices.map(voice => ({ name: voice.name, lang: voice.lang }))
+    );
     setError(`Selected ${voiceGender} voice is unavailable for this language.`);
     setSpeaking(false);
     return;
@@ -3374,9 +3428,9 @@ function speakAnswer(text) {
 
     const utterance = new SpeechSynthesisUtterance(chunks[chunkIndex]);
 
-    // Same selected voice for every chunk.
+    // Keep the explicitly selected voice for every chunk.
     utterance.voice = selectedVoice;
-    utterance.lang = selectedVoice.lang;
+    utterance.lang = baseLang === 'mr' ? 'mr-IN' : selectedVoice.lang;
     utterance.rate = 1;
     utterance.pitch = 1;
 
@@ -3414,7 +3468,6 @@ function speakAnswer(text) {
 
   window.setTimeout(speakNext, 150);
 }
-
 
 
 
