@@ -9,7 +9,8 @@ export async function answerFromBook({
   question,
   history = [],
   character = null,
-  responseLanguage = 'auto'
+  responseLanguage = 'auto',
+  voiceMode = false
 }) {
   // 1. Verify book ownership and processing status
   const owned = await pool.query(
@@ -111,6 +112,26 @@ ${row.content}`
     )
     .join('\n');
 
+
+  const voiceOutputInstructions = voiceMode
+  ? `
+VOICE OUTPUT FORMATTING RULES:
+
+- Never include asterisks (*), double asterisks (**), or Markdown formatting.
+- Never include citations such as [Source 1], [Source 2], etc.
+- Never mention internal document references or source labels.
+- Do not use Markdown headings or bullet formatting.
+- Explain headings naturally as part of spoken sentences.
+- Generate clean, natural, speech-friendly plain text.
+- Keep the answer factually grounded in the provided book context.
+`
+  : `
+STANDARD CHAT FORMATTING RULES:
+
+- Preserve normal Markdown formatting where appropriate.
+- Cite supporting book information inline using [Source 1], [Source 2] wherever appropriate.
+`;
+
   // 9. Prepare system instructions
   const systemPrompt = character
     ? `You are roleplaying as ${
@@ -135,13 +156,14 @@ ROLEPLAY INSTRUCTIONS:
 - Never invent events, memories, relationships, dialogue or facts.
 - If the book does not provide enough information, acknowledge that.
 - Do not break character unnecessarily.
-- Cite supporting book information inline using [Source 1], [Source 2] wherever appropriate.
+${voiceMode ? '' : '- Cite supporting book information inline using [Source 1], [Source 2] wherever appropriate.'}
 
 LANGUAGE INSTRUCTION:
 
 ${languageInstruction}
 
-Maintain the character's personality while following the selected language instruction throughout your response.`
+Maintain the character's personality while following the selected language instruction throughout your response.
+${voiceOutputInstructions}`
 
     : `You are Litrova, a careful book companion.
 
@@ -151,13 +173,15 @@ GENERAL INSTRUCTIONS:
 - If the context does not contain the answer, say so clearly.
 - Do not invent quotations, page numbers, events or facts.
 - Explain naturally and clearly.
-- Cite supporting book information inline using [Source 1], [Source 2] wherever appropriate.
+${voiceMode ? '' : '- Cite supporting book information inline using [Source 1], [Source 2] wherever appropriate.'}
 
 LANGUAGE INSTRUCTION:
 
 ${languageInstruction}
 
-Follow this language instruction strictly throughout your response.`;
+Follow this language instruction strictly throughout your response.
+${voiceOutputInstructions}`
+;
 
   // 10. Prepare user prompt
   const prompt = `BOOK: ${owned.rows[0].title}

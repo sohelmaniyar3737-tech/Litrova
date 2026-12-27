@@ -3306,7 +3306,24 @@ function VoicePage({ book }) {
   localStorage.setItem('litrova_voice_gender', voiceGender);
   }, [voiceGender]);
 
+function cleanTextForSpeech(text) {
+  return String(text || '')
+    // Remove source citations
+    .replace(/\[\s*source\s*\d+\s*\]/gi, '')
+    .replace(/\[\s*\d+\s*\]/g, '')
 
+    // Remove Markdown formatting
+    .replace(/\*\*/g, '')
+    .replace(/\*/g, '')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/`{1,3}/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
+
+    // Normalize whitespace
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
 async function speakAnswer(text) {
   if (!voiceOutput || !window.speechSynthesis || !text?.trim()) return;
@@ -3397,7 +3414,10 @@ const selectedVoice = baseLang === 'mr'
   }
 
   // Split long answers into smaller chunks.
-  const words = text.replace(/\s+/g, ' ').trim().split(' ');
+  const cleanedText = cleanTextForSpeech(text);
+  if (!cleanedText) return;
+
+  const words = cleanedText.replace(/\s+/g, ' ').trim().split(' ');
   const chunks = [];
   let currentChunk = '';
 
@@ -3487,7 +3507,8 @@ async function askBook(question) {
         bookId: book.id,
         question: cleanQuestion,
         conversationId,
-        responseLanguage: language
+        responseLanguage: language,
+        voiceMode: true
       })
     });
 

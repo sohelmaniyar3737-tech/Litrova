@@ -37,6 +37,7 @@ router.post('/', async (req, res, next) => {
     const question = String(req.body.question || '').trim();
 
     const responseLanguage = String(req.body.responseLanguage || 'auto');
+    const voiceMode = req.body.voiceMode === true;
 
 const supportedLanguages = ['auto', 'en-IN', 'hi-IN', 'mr-IN'];
 
@@ -114,7 +115,8 @@ if (characterId) {
   question,
   history,
   character: selectedCharacter,
-  responseLanguage: req.body.responseLanguage || 'auto'
+  responseLanguage: req.body.responseLanguage || 'auto',
+  voiceMode
 });
     await pool.query(
       'INSERT INTO messages(conversation_id, role, content, sources) VALUES($1, $2, $3, $4::jsonb)',
