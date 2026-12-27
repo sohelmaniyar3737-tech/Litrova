@@ -35,7 +35,7 @@ import {
 
 
 
-  Command, BookMarked, AudioLines, PanelTop, RefreshCw, MoreHorizontal, Pin, Pencil
+  Command, BookMarked, AudioLines, Volume2, PanelTop, RefreshCw, MoreHorizontal, Pin, Pencil
 
 
 
@@ -110,6 +110,89 @@ const BOOK_TABS = [
 
 
 
+
+
+function getLitrovaVoiceAliases(language, gender) {
+  const base = String(language || 'en').toLowerCase().split('-')[0];
+  const names = {
+    en: {
+      male: ['Liam'],
+      female: ['Clara']
+    },
+    hi: {
+      male: ['मधुर', 'Madhur'],
+      female: ['स्वरा', 'Swara']
+    },
+    mr: {
+      male: ['मनोहर', 'Manohar'],
+      female: ['आरोही', 'Aarohi', 'Arohi']
+    }
+  };
+  return names[base]?.[gender] || [];
+}
+
+function findLitrovaVoice(voices, language, gender) {
+  const base = String(language || 'en').toLowerCase().split('-')[0];
+  const aliases = getLitrovaVoiceAliases(language, gender)
+    .map(name => name.toLocaleLowerCase());
+
+  const availableVoices = Array.isArray(voices) ? voices : [];
+  const languageVoices = availableVoices.filter(voice =>
+    String(voice.lang || '').toLowerCase().split('-')[0] === base
+  );
+
+  // Prefer Litrova's named voice, but never fail playback just because
+  // a browser uses a slightly different display name for that voice.
+  const preferredVoice = languageVoices.find(voice => {
+    const voiceName = String(voice.name || '').toLocaleLowerCase();
+    return aliases.some(alias => voiceName.includes(alias));
+  });
+
+  if (preferredVoice) return preferredVoice;
+
+  // Fall back to a voice for the requested language. Prefer local voices
+  // because they are generally available immediately in Edge/Windows.
+  return languageVoices.find(voice => voice.localService) ||
+    languageVoices[0] ||
+    null;
+}
+
+function waitForLitrovaVoices(synth, language) {
+  if (!synth || typeof synth.getVoices !== 'function') {
+    return Promise.resolve([]);
+  }
+
+  const base = String(language || '').toLowerCase().split('-')[0];
+  const existing = synth.getVoices();
+  const hasRequestedLanguage = voices =>
+    !base || voices.some(voice =>
+      String(voice.lang || '').toLowerCase().split('-')[0] === base
+    );
+
+  if (existing.length && hasRequestedLanguage(existing)) {
+    return Promise.resolve(existing);
+  }
+
+  return new Promise(resolve => {
+    let finished = false;
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      synth.removeEventListener?.('voiceschanged', handleVoicesChanged);
+      resolve(synth.getVoices() || []);
+    };
+
+    const handleVoicesChanged = () => {
+      const currentVoices = synth.getVoices();
+      if (currentVoices.length && hasRequestedLanguage(currentVoices)) finish();
+    };
+
+    synth.addEventListener?.('voiceschanged', handleVoicesChanged);
+    // Edge sometimes fires voiceschanged late or not at all on first load.
+    window.setTimeout(finish, 4000);
+  });
+}
 
 function App() {
 
@@ -2111,6 +2194,23 @@ function ReaderPage({ book, notify, onPageCount }) {
   </div>;
 }
 
+function cleanIntelligenceAnswer(text) {
+  return String(text || '')
+    .replace(/\[\s*source\s*\d+\s*\]/gi, '')
+    .replace(/\[\s*\d+\s*\]/g, '')
+    .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '$1')
+    .replace(/~~(.*?)~~/g, '$1')
+    .replace(/`{1,3}/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/^\s*\d+[.)]\s+/gm, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function IntelligencePage({ book, notify }) {
   const litoRef = useContext(LitoContext);
 
@@ -2144,6 +2244,137 @@ function IntelligencePage({ book, notify }) {
 
   const [loadingHistory, setLoadingHistory] = useState(true);
 
+  const chatMessagesRef = useRef(null);
+  const [speakingMessageIndex, setSpeakingMessageIndex] = useState(null);
+  const speechRequestRef = useRef(0);
+
+  useEffect(() => {
+    const chat = chatMessagesRef.current;
+    if (!chat) return;
+    chat.scrollTo({ top: chat.scrollHeight, behavior: 'smooth' });
+  }, [messages, sending]);
+
+  useEffect(() => {
+    return () => window.speechSynthesis?.cancel();
+  }, []);
+
+  function detectSpeechLanguage(userText, answerText) {
+    // Detect from the user's question first. The generated answer is often English
+    // text even when the user asked in Hindi/Hinglish or Marathi.
+    const sample = String(userText || '').toLowerCase();
+    const tokens = sample
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const hindiWords = new Set([
+      'hai', 'hain', 'tha', 'thi', 'the', 'kya', 'kyu', 'kyun', 'ka', 'ki',
+      'ke', 'ko', 'se', 'mein', 'me', 'mujhe', 'mera', 'meri', 'mere', 'aap',
+      'tum', 'tumhe', 'batao', 'bataiye', 'samjhao', 'samjha', 'kaise', 'karo',
+      'karna', 'chahiye', 'nahi', 'nahin', 'aur', 'ab', 'yeh', 'woh', 'iska',
+      'iske', 'uska', 'baare', 'bare', 'par', 'ek', 'acha', 'accha'
+    ]);
+
+    const marathiWords = new Set([
+      'aahe', 'ahe', 'ahet', 'kay', 'kaay', 'mala', 'majha', 'majhi', 'maze',
+      'maza', 'tu', 'tumhi', 'tumhala', 'kasa', 'kashi', 'kase', 'sang',
+      'sanga', 'kara', 'karaycha', 'karaychi', 'karu', 'aapan', 'ani', 'pan',
+      'madhye', 'kuthe', 'kadhi', 'zala', 'zale', 'pahije', 'nako', 'hotay',
+      'hota', 'hote'
+    ]);
+
+    const hindiScore = tokens.filter(word => hindiWords.has(word)).length;
+    const marathiScore = tokens.filter(word => marathiWords.has(word)).length;
+
+    const hasMarathiScript =
+      /(?:मला|आहे|काय|कसे|कशी|सांगा|माझा|माझी|मध्ये|आणि|पाहिजे)/u.test(sample);
+    const hasHindiScript =
+      /(?:मुझे|है|क्या|बताओ|कैसे|क्यों|मेरा|मेरी|और|चाहिए)/u.test(sample);
+
+    if (hasMarathiScript || (marathiScore >= 2 && marathiScore > hindiScore)) {
+      return 'mr-IN';
+    }
+
+    if (hasHindiScript || hindiScore >= 2) {
+      return 'hi-IN';
+    }
+
+    return 'en-IN';
+  }
+
+  async function speakMessage(content, index) {
+    const text = cleanIntelligenceAnswer(content);
+    if (!text || !('speechSynthesis' in window)) return;
+
+    const synth = window.speechSynthesis;
+
+    if (speakingMessageIndex === index) {
+      speechRequestRef.current += 1;
+      synth.cancel();
+      setSpeakingMessageIndex(null);
+      return;
+    }
+
+    const requestId = ++speechRequestRef.current;
+    synth.cancel();
+    setSpeakingMessageIndex(null);
+
+    const relatedUserMessage = [...messages.slice(0, index)]
+      .reverse()
+      .find(message => message.role === 'user');
+
+    const speechLanguage = detectSpeechLanguage(
+      relatedUserMessage?.content || '',
+      content
+    );
+    const voiceGender = localStorage.getItem('litrova_voice_gender') || 'female';
+
+    const voices = await waitForLitrovaVoices(synth, speechLanguage);
+    if (requestId !== speechRequestRef.current) return;
+
+    const selectedVoice = findLitrovaVoice(voices, speechLanguage, voiceGender);
+
+    if (!selectedVoice) {
+      console.error('Litrova voice unavailable:', {
+        speechLanguage,
+        voiceGender,
+        availableVoices: voices.map(voice => ({ name: voice.name, lang: voice.lang }))
+      });
+      setSpeakingMessageIndex(null);
+      return;
+    }
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = selectedVoice;
+    utterance.lang = selectedVoice.lang || speechLanguage;
+    utterance.rate = 1;
+    utterance.pitch = 1;
+
+    utterance.onstart = () => {
+      if (requestId === speechRequestRef.current) {
+        setSpeakingMessageIndex(index);
+      }
+    };
+
+    const finish = () => {
+      if (requestId === speechRequestRef.current) {
+        setSpeakingMessageIndex(null);
+      }
+    };
+
+    utterance.onend = finish;
+    utterance.onerror = event => {
+      console.error('Intelligence speech error:', event.error);
+      finish();
+    };
+
+    // Edge may discard an utterance queued in the same task as cancel().
+    window.setTimeout(() => {
+      if (requestId !== speechRequestRef.current) return;
+      synth.resume();
+      synth.speak(utterance);
+    }, 180);
+  }
 
 
 
@@ -2701,7 +2932,7 @@ setConversations(list.conversations || []);
 
 
 
-      <div className="chat-messages">
+      <div className="chat-messages" ref={chatMessagesRef}>
 
 
 
@@ -2709,7 +2940,7 @@ setConversations(list.conversations || []);
 
 
 
-        {messages.map((m, i) => <div key={m.id || `${m.role}-${i}`} className={`chat-message ${m.role}`}><span className="chat-avatar">{m.role === 'assistant' ? <BookOpen size={16}/> : <UserRound size={16}/>}</span><div><small>{m.role === 'assistant' ? 'Litrova' : 'You'}</small><p>{m.content}</p></div></div>)}
+        {messages.map((m, i) => <div key={m.id || `${m.role}-${i}`} className={`chat-message ${m.role}`}><span className="chat-avatar">{m.role === 'assistant' ? <BookOpen size={16}/> : <UserRound size={16}/>}</span><div><small>{m.role === 'assistant' ? 'Litrova' : 'You'}</small><p>{m.role === 'assistant' ? cleanIntelligenceAnswer(m.content) : m.content}</p>{m.role === 'assistant' && <button type="button" className="icon-btn chat-speak-btn" title={speakingMessageIndex === i ? 'Stop speaking' : 'Listen to answer'} aria-label={speakingMessageIndex === i ? 'Stop speaking' : 'Listen to answer'} onClick={() => speakMessage(m.content, i)}>{speakingMessageIndex === i ? <Square size={16} fill="currentColor"/> : <Volume2 size={16}/>}</button>}</div></div>)}
 
 
 
@@ -3326,7 +3557,7 @@ function cleanTextForSpeech(text) {
 }
 
 async function speakAnswer(text) {
-  if (!voiceOutput || !window.speechSynthesis || !text?.trim()) return;
+  if (!voiceOutput || !('speechSynthesis' in window) || !text?.trim()) return;
 
   const synth = window.speechSynthesis;
   const session = ++speechSessionRef.current;
@@ -3335,85 +3566,28 @@ async function speakAnswer(text) {
   setSpeaking(false);
   setError('');
 
-  const baseLang = language.toLowerCase().split('-')[0];
-
-  const voiceMap = {
-    en: {
-      male: 'Liam',
-      female: 'Clara'
-    },
-    hi: {
-      male: 'मधुर',
-      female: 'स्वरा'
-    },
-    mr: {
-      male: 'मनोहर',
-      female: 'आराही'
-    }
-  };
-
-  const targetName = voiceMap[baseLang]?.[voiceGender];
-
-  if (!targetName) {
-    setError('Unsupported language or voice selection.');
-    return;
-  }
-
-  // Edge/Chromium may populate online voices after the first getVoices() call.
-  let allVoices = synth.getVoices();
-
-  if (!allVoices.length) {
-    allVoices = await new Promise(resolve => {
-      let finished = false;
-
-      const finish = () => {
-        if (finished) return;
-        finished = true;
-        synth.removeEventListener?.('voiceschanged', handleVoicesChanged);
-        resolve(synth.getVoices());
-      };
-
-      const handleVoicesChanged = () => {
-        if (synth.getVoices().length) finish();
-      };
-
-      synth.addEventListener?.('voiceschanged', handleVoicesChanged);
-      window.setTimeout(finish, 1800);
-    });
-  }
+  const selectedVoice = findLitrovaVoice(
+    await waitForLitrovaVoices(synth, language),
+    language,
+    voiceGender
+  );
 
   if (session !== speechSessionRef.current) return;
 
-  const normalizedTarget = targetName.toLowerCase();
-  const isMarathiFemale =
-  baseLang === 'mr' && voiceGender === 'female';
-
-  // Marathi voices are matched by their confirmed Microsoft voice names.
-  // Some Edge builds expose inconsistent language metadata for these voices.
-  const marathiVoices = allVoices.filter(
-  voice => voice.lang === 'mr-IN'
-);
-
-const selectedVoice = baseLang === 'mr'
-  ? (voiceGender === 'female'
-      ? marathiVoices[0]
-      : marathiVoices[1])
-  : allVoices.find(voice =>
-      voice.lang.toLowerCase().startsWith(baseLang) &&
-      voice.name.toLowerCase().includes(normalizedTarget)
-    );
-
   if (!selectedVoice) {
-    console.warn(
-      `Voice not found: ${targetName}. Available voices:`,
-      allVoices.map(voice => ({ name: voice.name, lang: voice.lang }))
-    );
-    setError(`Selected ${voiceGender} voice is unavailable for this language.`);
+    console.error('Voice Studio voice unavailable:', {
+      language,
+      voiceGender,
+      availableVoices: synth.getVoices().map(voice => ({
+        name: voice.name,
+        lang: voice.lang
+      }))
+    });
     setSpeaking(false);
+    setError(`The selected ${voiceGender} voice for ${language} is unavailable in Edge.`);
     return;
   }
 
-  // Split long answers into smaller chunks.
   const cleanedText = cleanTextForSpeech(text);
   if (!cleanedText) return;
 
@@ -3422,10 +3596,7 @@ const selectedVoice = baseLang === 'mr'
   let currentChunk = '';
 
   for (const word of words) {
-    const nextChunk = currentChunk
-      ? `${currentChunk} ${word}`
-      : word;
-
+    const nextChunk = currentChunk ? `${currentChunk} ${word}` : word;
     if (nextChunk.length > 180 && currentChunk) {
       chunks.push(currentChunk);
       currentChunk = word;
@@ -3433,12 +3604,11 @@ const selectedVoice = baseLang === 'mr'
       currentChunk = nextChunk;
     }
   }
-
   if (currentChunk) chunks.push(currentChunk);
 
   let chunkIndex = 0;
 
-  function speakNext() {
+  const speakNext = () => {
     if (session !== speechSessionRef.current) return;
 
     if (chunkIndex >= chunks.length) {
@@ -3447,48 +3617,38 @@ const selectedVoice = baseLang === 'mr'
     }
 
     const utterance = new SpeechSynthesisUtterance(chunks[chunkIndex]);
-
-    // Keep the explicitly selected voice for every chunk.
     utterance.voice = selectedVoice;
-    utterance.lang = baseLang === 'mr' ? 'mr-IN' : selectedVoice.lang;
+    utterance.lang = selectedVoice.lang || language;
     utterance.rate = 1;
     utterance.pitch = 1;
 
     utterance.onstart = () => {
-      if (session === speechSessionRef.current) {
-        setSpeaking(true);
-      }
+      if (session === speechSessionRef.current) setSpeaking(true);
     };
 
     utterance.onend = () => {
       if (session !== speechSessionRef.current) return;
-
-      chunkIndex++;
+      chunkIndex += 1;
       speakNext();
     };
 
-    utterance.onerror = (event) => {
+    utterance.onerror = event => {
       if (session !== speechSessionRef.current) return;
-
-      if (
-        event.error === 'interrupted' ||
-        event.error === 'canceled'
-      ) return;
-
-      console.warn('Selected voice failed:', selectedVoice.name, event.error);
-
-      speechSessionRef.current++;
-      synth.cancel();
+      if (event.error === 'interrupted' || event.error === 'canceled') return;
+      console.error('Voice Studio speech error:', event.error);
       setSpeaking(false);
-      setError(`The selected ${voiceGender} voice failed. Please try again.`);
+      setError(`Speech playback failed: ${event.error || 'unknown error'}`);
     };
 
     synth.speak(utterance);
-  }
+  };
 
-  window.setTimeout(speakNext, 150);
+  window.setTimeout(() => {
+    if (session !== speechSessionRef.current) return;
+    synth.resume();
+    speakNext();
+  }, 180);
 }
-
 
 
 async function askBook(question) {
