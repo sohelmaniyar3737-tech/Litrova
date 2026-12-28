@@ -38,7 +38,7 @@ router.get('/', async (req, res, next) => {
     const result = await pool.query(
       `SELECT u.id, u.name, u.email, u.google_id, u.google_photo_url,
               (u.avatar_data IS NOT NULL) AS has_custom_avatar,
-              s.font_size, s.reading_theme, s.default_reading_mode
+              s.font_size, s.reading_theme, s.default_reading_mode, s.voice_gender
          FROM users u
          JOIN user_settings s ON s.user_id = u.id
         WHERE u.id = $1`,
@@ -58,7 +58,8 @@ router.get('/', async (req, res, next) => {
       preferences: {
         fontSize: row.font_size,
         readingTheme: row.reading_theme,
-        defaultReadingMode: row.default_reading_mode
+        defaultReadingMode: row.default_reading_mode,
+        voiceGender: row.voice_gender
       }
     });
   } catch (error) { next(error); }
@@ -156,63 +157,71 @@ router.delete('/avatar', async (req, res, next) => {
 
 router.put('/preferences', async (req, res, next) => {
   try {
-    const { fontSize, readingTheme, defaultReadingMode } = req.body;
+    const {
+      fontSize,
+      readingTheme,
+      defaultReadingMode,
+      voiceGender
+    } = req.body;
+
     const allowedFontSizes = ['small', 'medium', 'large'];
     const allowedThemes = ['light', 'sepia', 'dark'];
     const allowedModes = ['scroll', 'paged'];
+    const allowedVoiceGenders = ['male', 'female'];
 
-    if (!allowedFontSizes.includes(fontSize) || !allowedThemes.includes(readingTheme) || !allowedModes.includes(defaultReadingMode)) {
-      return res.status(400).json({ message: 'One or more reading preference values are invalid.' });
+    if (
+      !allowedFontSizes.includes(fontSize) ||
+      !allowedThemes.includes(readingTheme) ||
+      !allowedModes.includes(defaultReadingMode) ||
+      !allowedVoiceGenders.includes(voiceGender)
+    ) {
+      return res.status(400).json({
+        message: 'One or more preference values are invalid.'
+      });
     }
 
     const result = await pool.query(
-      `INSERT INTO user_settings (user_id, font_size, reading_theme, default_reading_mode, updated_at)
-       VALUES ($1, $2, $3, $4, NOW())
-       ON CONFLICT (user_id) DO UPDATE SET
-         font_size = EXCLUDED.font_size,
-         reading_theme = EXCLUDED.reading_theme,
-         default_reading_mode = EXCLUDED.default_reading_mode,
-         updated_at = NOW()
-       RETURNING font_size, reading_theme, default_reading_mode`,
-      [req.user.id, fontSize, readingTheme, defaultReadingMode]
+      `INSERT INTO user_settings (
+        user_id,
+        font_size,
+        reading_theme,
+        default_reading_mode,
+        voice_gender,
+        updated_at
+      )
+      VALUES ($1, $2, $3, $4, $5, NOW())
+      ON CONFLICT (user_id) DO UPDATE SET
+        font_size = EXCLUDED.font_size,
+        reading_theme = EXCLUDED.reading_theme,
+        default_reading_mode = EXCLUDED.default_reading_mode,
+        voice_gender = EXCLUDED.voice_gender,
+        updated_at = NOW()
+      RETURNING
+        font_size,
+        reading_theme,
+        default_reading_mode,
+        voice_gender`,
+      [
+        req.user.id,
+        fontSize,
+        readingTheme,
+        defaultReadingMode,
+        voiceGender
+      ]
     );
+
     res.json({
-      message: 'Reading preferences saved.',
+      message: 'Preferences saved.',
       preferences: {
         fontSize: result.rows[0].font_size,
         readingTheme: result.rows[0].reading_theme,
-        defaultReadingMode: result.rows[0].default_reading_mode
+        defaultReadingMode: result.rows[0].default_reading_mode,
+        voiceGender: result.rows[0].voice_gender
       }
     });
-  } catch (error) { next(error); }
-});
-
-router.patch('/password', async (req, res, next) => {
-  try {
-    const currentPassword = String(req.body.currentPassword || '');
-    const newPassword = String(req.body.newPassword || '');
-    if (newPassword.length < 8 || newPassword.length > 128) {
-      return res.status(400).json({ message: 'New password must be between 8 and 128 characters.' });
-    }
-
-    const result = await pool.query(
-      'SELECT password_hash, google_id FROM users WHERE id = $1',
-      [req.user.id]
-    );
-    if (!result.rowCount) return res.status(404).json({ message: 'Account not found.' });
-    const account = result.rows[0];
-
-    if (!account.password_hash) {
-      return res.status(409).json({ message: 'This account uses Google sign-in and does not have a password to change.' });
-    }
-    if (!currentPassword || !(await bcrypt.compare(currentPassword, account.password_hash))) {
-      return res.status(401).json({ message: 'Current password is incorrect.' });
-    }
-
-    const hash = await bcrypt.hash(newPassword, 12);
-    await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, req.user.id]);
-    res.json({ message: 'Password changed successfully.' });
-  } catch (error) { next(error); }
+  } catch (error) {
+    next(error);
+  }
 });
 
 export default router;

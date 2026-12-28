@@ -35,7 +35,7 @@ import {
 
 
 
-  Command, BookMarked, AudioLines, Volume2, PanelTop, RefreshCw, MoreHorizontal, Pin, Pencil
+  Command, BookMarked, AudioLines, Volume2, PanelTop, RefreshCw, MoreHorizontal, Pin, Pencil, Copy
 
 
 
@@ -2194,22 +2194,32 @@ function ReaderPage({ book, notify, onPageCount }) {
   </div>;
 }
 
+
 function cleanIntelligenceAnswer(text) {
   return String(text || '')
+    // Remove source references
     .replace(/\[\s*source\s*\d+\s*\]/gi, '')
-    .replace(/\[\s*\d+\s*\]/g, '')
+    .replace(/\[\s*source\s*:\s*\d+\s*\]/gi, '')
+
+    // Remove Markdown headings and formatting
     .replace(/^\s{0,3}#{1,6}\s*/gm, '')
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/__(.*?)__/g, '$1')
+    .replace(/\*\*(.*?)\*\*/gs, '$1')
+    .replace(/__(.*?)__/gs, '$1')
     .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '$1')
-    .replace(/~~(.*?)~~/g, '$1')
+    .replace(/~~(.*?)~~/gs, '$1')
     .replace(/`{1,3}/g, '')
+
+    // Remove Markdown list markers
     .replace(/^\s*[-•]\s+/gm, '')
     .replace(/^\s*\d+[.)]\s+/gm, '')
+
+    // Clean spacing
     .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n[ \t]+/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
+
 
 function IntelligencePage({ book, notify }) {
   const litoRef = useContext(LitoContext);
@@ -2247,6 +2257,14 @@ function IntelligencePage({ book, notify }) {
   const chatMessagesRef = useRef(null);
   const [speakingMessageIndex, setSpeakingMessageIndex] = useState(null);
   const speechRequestRef = useRef(0);
+
+  useEffect(() => {
+    if (speakingMessageIndex !== null) {
+      litoRef.current?.setMood('speaking');
+    } else {
+      litoRef.current?.setMood('idle');
+    }
+  }, [speakingMessageIndex, litoRef]);
 
   useEffect(() => {
     const chat = chatMessagesRef.current;
@@ -2377,7 +2395,20 @@ function IntelligencePage({ book, notify }) {
   }
 
 
+async function copyMessage(content) {
+  const cleanText = cleanIntelligenceAnswer(content);
 
+
+if (!cleanText) return;
+
+try {
+await navigator.clipboard.writeText(cleanText);
+notify('Answer copied!');
+} catch (error) {
+console.error('Could not copy answer:', error);
+notify('Could not copy answer. Please try again.');
+}
+}
 
 
 
@@ -2940,7 +2971,57 @@ setConversations(list.conversations || []);
 
 
 
-        {messages.map((m, i) => <div key={m.id || `${m.role}-${i}`} className={`chat-message ${m.role}`}><span className="chat-avatar">{m.role === 'assistant' ? <BookOpen size={16}/> : <UserRound size={16}/>}</span><div><small>{m.role === 'assistant' ? 'Litrova' : 'You'}</small><p>{m.role === 'assistant' ? cleanIntelligenceAnswer(m.content) : m.content}</p>{m.role === 'assistant' && <button type="button" className="icon-btn chat-speak-btn" title={speakingMessageIndex === i ? 'Stop speaking' : 'Listen to answer'} aria-label={speakingMessageIndex === i ? 'Stop speaking' : 'Listen to answer'} onClick={() => speakMessage(m.content, i)}>{speakingMessageIndex === i ? <Square size={16} fill="currentColor"/> : <Volume2 size={16}/>}</button>}</div></div>)}
+        {messages.map((m, i) => (
+  <div
+    key={m.id || `${m.role}-${i}`}
+    className={`chat-message ${m.role}`}
+  >
+    <span className="chat-avatar">
+      {m.role === 'assistant'
+        ? <BookOpen size={16}/>
+        : <UserRound size={16}/>}
+    </span>
+
+    <div>
+      <small>{m.role === 'assistant' ? 'Litrova' : 'You'}</small>
+
+      <p>
+        {m.role === 'assistant'
+          ? cleanIntelligenceAnswer(m.content)
+          : m.content}
+      </p>
+
+      {m.role === 'assistant' && (
+        <div
+          className="chat-message-actions"
+          style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+        >
+          <button
+            type="button"
+            className="icon-btn chat-speak-btn"
+            title={speakingMessageIndex === i ? 'Stop speaking' : 'Listen to answer'}
+            aria-label={speakingMessageIndex === i ? 'Stop speaking' : 'Listen to answer'}
+            onClick={() => speakMessage(m.content, i)}
+          >
+            {speakingMessageIndex === i
+              ? <Square size={16} fill="currentColor"/>
+              : <Volume2 size={16}/>}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn chat-copy-btn"
+            title="Copy answer"
+            aria-label="Copy answer"
+            onClick={() => copyMessage(m.content)}
+          >
+            <Copy size={16}/>
+          </button>
+        </div>
+      )}
+    </div>
+  </div>
+))}
 
 
 
@@ -3964,7 +4045,7 @@ setAnswer(data.answer);
 
   <span>
     <Headphones size={16} />
-    Voice output
+    Mic Input
   </span>
 
   <button
@@ -3991,18 +4072,6 @@ setAnswer(data.answer);
     <option value="en-IN">English</option>
     <option value="hi-IN">Hindi</option>
     <option value="mr-IN">Marathi</option>
-  </select>
-
-  <span>
-    Voice Gender
-  </span>
-
-  <select
-    value={voiceGender}
-    onChange={event => setVoiceGender(event.target.value)}
-  >
-    <option value="male">Male</option>
-    <option value="female">Female</option>
   </select>
 
 </div>
@@ -4075,6 +4144,7 @@ function SettingsPage({ user, theme, setTheme, onUserUpdate, onLogout, notify })
   const [tab, setTab] = useState('profile');
   const [profile, setProfile] = useState({ name: user?.name || '', email: user?.email || '' });
   const [preferences, setPreferences] = useState({ fontSize: 'medium', readingTheme: 'light', defaultReadingMode: 'scroll' });
+  const [voiceGender, setVoiceGender] = useState('female');
   const [authProvider, setAuthProvider] = useState(user?.authProvider || 'password');
   const [avatarType, setAvatarType] = useState(user?.avatarType || 'default');
   const [busy, setBusy] = useState(false);
@@ -4091,6 +4161,8 @@ function SettingsPage({ user, theme, setTheme, onUserUpdate, onLogout, notify })
       setAvatarType(data.user.avatarType || 'default');
       onUserUpdate({ ...user, ...data.user });
       setPreferences(data.preferences || { fontSize: 'medium', readingTheme: 'light', defaultReadingMode: 'scroll' });
+      setVoiceGender(data.preferences?.voiceGender || 'female'); 
+      localStorage.setItem('litrova_voice_gender', data.preferences?.voiceGender || 'female');
     }).catch(error => notify(error.message));
     return () => { active = false; };
   }, []);
@@ -4130,21 +4202,34 @@ function SettingsPage({ user, theme, setTheme, onUserUpdate, onLogout, notify })
     finally { setBusy(false); }
   }
   async function savePreferences(e) {
-    e.preventDefault(); setBusy(true);
-    try {
-      const data = await api('/profile/preferences', { method: 'PUT', body: JSON.stringify(preferences) });
-      setPreferences(data.preferences); notify(data.message || 'Preferences saved.');
-    } catch (error) { notify(error.message); }
-    finally { setBusy(false); }
+  e.preventDefault();
+  setBusy(true);
+
+  try {
+    const data = await api('/profile/preferences', {
+      method: 'PUT',
+      body: JSON.stringify({
+        ...preferences,
+        voiceGender
+      })
+    });
+
+    setPreferences({
+      fontSize: data.preferences.fontSize,
+      readingTheme: data.preferences.readingTheme,
+      defaultReadingMode: data.preferences.defaultReadingMode
+    });
+
+    setVoiceGender(data.preferences.voiceGender);
+    localStorage.setItem('litrova_voice_gender', data.preferences.voiceGender);
+
+    notify(data.message || 'Preferences saved.');
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    setBusy(false);
   }
-  async function changePassword(e) {
-    e.preventDefault(); setBusy(true);
-    try {
-      const data = await api('/profile/password', { method: 'PATCH', body: JSON.stringify({ currentPassword, newPassword }) });
-      setCurrentPassword(''); setNewPassword(''); notify(data.message || 'Password changed.');
-    } catch (error) { notify(error.message); }
-    finally { setBusy(false); }
-  }
+}
   const field = (label, value, onChange, props = {}) => <label className="settings-field">{label}<input value={value} onChange={e => onChange(e.target.value)} {...props}/></label>;
 
   return <div className="page-stack">
@@ -4180,6 +4265,10 @@ function SettingsPage({ user, theme, setTheme, onUserUpdate, onLogout, notify })
             <label className="settings-field">Reading text size<select value={preferences.fontSize} onChange={e=>setPreferences(p=>({...p,fontSize:e.target.value}))}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
             <label className="settings-field">Reading theme<select value={preferences.readingTheme} onChange={e=>setPreferences(p=>({...p,readingTheme:e.target.value}))}><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Dark</option></select></label>
             <label className="settings-field">Default reading mode<select value={preferences.defaultReadingMode} onChange={e=>setPreferences(p=>({...p,defaultReadingMode:e.target.value}))}><option value="scroll">Continuous scroll</option><option value="paged">Paged reading</option></select></label>
+            <label className="settings-field">
+  Preferred voice
+
+  <select value={voiceGender}onChange={e => setVoiceGender(e.target.value)}><option value="female">Female voice</option><option value="male">Male voice</option></select></label>
             <button className="button-solid" disabled={busy}>Save preferences</button>
           </form>
         </>}
